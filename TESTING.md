@@ -44,4 +44,9 @@ Component tests (Vitest) and a browser smoke test (Playwright) are planned for P
 
 ## Phase 0 results (2026-12-05)
 
-Recorded in the Phase 0 report; see CHANGELOG.md.
+- Backend: 9 passed (pytest), ruff clean.
+- Frontend: typecheck clean, ESLint clean, production build succeeded (8 routes).
+- `scripts\setup.ps1` and `scripts\dev.ps1` run end to end; `/api/health` returned
+  `{"status":"ok","database":"ok"}` and http://localhost:3000 returned 200.
+- Manual: dashboard, settings and a module page checked in a browser; "Backend offline" message
+  confirmed after stopping the backend.
