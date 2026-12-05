@@ -1,0 +1,64 @@
+"""Application settings, loaded from environment variables and the root .env file.
+
+Secrets (AI provider keys) live only here on the server. They are never sent
+to the browser: the API exposes whether a provider is configured, never the key.
+"""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = BACKEND_DIR.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(PROJECT_ROOT / ".env", BACKEND_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "Threadelle Crochet Pattern Studio"
+    environment: str = Field(default="development", alias="THREADELLE_ENV")
+    log_level: str = Field(default="INFO", alias="THREADELLE_LOG_LEVEL")
+
+    # SQLite by default; any SQLAlchemy URL (e.g. postgresql+psycopg://...) works later.
+    database_url: str | None = Field(default=None, alias="THREADELLE_DATABASE_URL")
+    # Generated images, PDFs and uploads stay on this machine by default.
+    storage_dir: Path = Field(default=PROJECT_ROOT / "storage", alias="THREADELLE_STORAGE_DIR")
+
+    cors_origins: str = Field(default="http://localhost:3000,http://127.0.0.1:3000", alias="THREADELLE_CORS_ORIGINS")
+
+    # Provider-independent AI configuration. Provider names select an adapter.
+    image_provider: str = Field(default="none", alias="THREADELLE_IMAGE_PROVIDER")
+    image_api_key: SecretStr | None = Field(default=None, alias="THREADELLE_IMAGE_API_KEY")
+    text_provider: str = Field(default="none", alias="THREADELLE_TEXT_PROVIDER")
+    text_api_key: SecretStr | None = Field(default=None, alias="THREADELLE_TEXT_API_KEY")
+
+    @field_validator("storage_dir", mode="before")
+    @classmethod
+    def _blank_storage_means_default(cls, v: object) -> object:
+        # An empty THREADELLE_STORAGE_DIR= line in .env means "use the default".
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return PROJECT_ROOT / "storage"
+        path = Path(str(v))
+        return path if path.is_absolute() else PROJECT_ROOT / path
+
+    @property
+    def resolved_database_url(self) -> str:
+        if self.database_url:
+            return self.database_url
+        db_path = self.storage_dir / "threadelle.db"
+        return f"sqlite:///{db_path.as_posix()}"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

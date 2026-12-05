@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+/* Threadelle studio palette: warm linen neutrals, ink text, clay and sage accents. */
+:root {
+  --linen: #f5f1ea;
+  --paper: #fbf9f5;
+  --ink: #1e1a16;
+  --ink-soft: #5c544b;
+  --ink-faint: #9a9086;
+  --rule: #e4ddd2;
+  --clay: #a8553a;
+  --clay-soft: #f1e1d8;
+  --sage: #6f7f63;
+  --sage-soft: #e3e8dc;
+}
+
+@theme inline {
+  --color-linen: var(--linen);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-rule: var(--rule);
+  --color-clay: var(--clay);
+  --color-clay-soft: var(--clay-soft);
+  --color-sage: var(--sage);
+  --color-sage-soft: var(--sage-soft);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-fraunces);
+}
+
+body {
+  background: var(--linen);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+::selection {
+  background: var(--clay-soft);
+}
