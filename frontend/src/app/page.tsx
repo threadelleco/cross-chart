@@ -3,7 +3,7 @@ import { CATEGORIES, MODULES } from "@/lib/modules";
 import { SystemPanel } from "@/components/SystemPanel";
 
 export default function Dashboard() {
-  const modules = MODULES.filter((m) => m.phase !== null);
+  const modules = MODULES.filter((m) => m.phase !== null || m.ready);
 
   return (
     <div className="mx-auto max-w-6xl px-10 py-12">
@@ -68,7 +68,11 @@ export default function Dashboard() {
             >
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-lg">{m.label}</h3>
-                <span className="rounded-full bg-clay-soft px-2 py-0.5 text-[11px] text-clay">Phase {m.phase}</span>
+                {m.ready ? (
+                  <span className="rounded-full bg-sage-soft px-2 py-0.5 text-[11px] text-sage">Ready</span>
+                ) : (
+                  <span className="rounded-full bg-clay-soft px-2 py-0.5 text-[11px] text-clay">Phase {m.phase}</span>
+                )}
               </div>
               <p className="mt-2 text-sm text-ink-soft">{m.summary}</p>
             </Link>

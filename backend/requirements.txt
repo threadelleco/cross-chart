@@ -1,6 +1,4 @@
 # Threadelle backend runtime dependencies (Phase 0 foundation).
-# Image (Pillow, OpenCV) and PDF (ReportLab) libraries are added in the phases
-# that implement those engines, so Phase 0 stays small and fast to install.
 fastapi>=0.115
 uvicorn[standard]>=0.32
 pydantic>=2.9
@@ -8,3 +6,9 @@ pydantic-settings>=2.6
 sqlalchemy>=2.0.36
 alembic>=1.14
 python-dotenv>=1.0
+python-multipart>=0.0.20
+# Cross stitch module: image processing and PDF export
+pillow>=11.0
+numpy>=2.0
+reportlab>=4.2
+pypdf>=5.0

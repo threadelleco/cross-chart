@@ -3,8 +3,10 @@
 A local-first production studio for crochet designers: AI-assisted design, complete written
 patterns, stitch-count validation, printable PDFs, and human review, all on your own PC.
 
-**Status: Phase 0 (foundation).** The app shell, backend API, database and tooling run. The
-AI, pattern, validation and PDF modules are not built yet. See [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+**Status: Phase 0 (foundation) done; Cross Stitch module working.** The app shell, backend API,
+database and tooling run. The Cross Stitch page turns an image into a DMC chart and exports Colour,
+Black & white and Pattern Keeper PDFs. The AI, crochet pattern, validation and general PDF modules
+are not built yet. See [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
 ## Requirements
 

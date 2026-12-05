@@ -3,6 +3,8 @@ export type StudioModule = {
   href: string;
   label: string;
   phase: number | null;
+  /** Built and usable now (shown as Ready instead of a phase badge). */
+  ready?: boolean;
   summary: string;
   planned: string[];
 };
@@ -13,6 +15,14 @@ export const MODULES: StudioModule[] = [
     label: "Dashboard",
     phase: null,
     summary: "Your projects at a glance.",
+    planned: [],
+  },
+  {
+    href: "/cross-stitch",
+    label: "Cross Stitch",
+    phase: null,
+    ready: true,
+    summary: "Turn an image into a counted cross stitch chart with DMC threads and three PDF editions.",
     planned: [],
   },
   {

@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.0] - 2026-12-05 - Cross stitch module
+
+### Added
+- `app/modules/cross_stitch/`: image to counted cross stitch chart with DMC threads (deterministic
+  colour reduction, no AI), stitch counts, finished/fabric sizes, needle and skein estimates,
+  validation before export.
+- Three PDF editions from one pattern: Colour, Black & white, Pattern Keeper. Fixes from the
+  reference analysis: page overlap with dashed boundary, page map, materials and instructions
+  page, fabric cut size with margins, skein estimates, truly colour-free BW edition (checked
+  automatically), black centre markers in BW, grey dominant symbol, embedded fonts.
+- Cross stitch API routes and Cross Stitch studio page.
+- Dependencies: Pillow, NumPy, ReportLab, pypdf, python-multipart (runtime); PyMuPDF (tests).
+- DMC colour data from the MIT-licensed `dmc` dataset (see `data/NOTICE.md`).
+
+### Notes
+- Backstitch is not generated (an image has no backstitch lines); the PDFs say so.
+- The Pattern Keeper file follows the reference layout but is not yet tested in the app itself.
+
 ## [0.1.0] - 2026-12-05 - Phase 0 foundation
 
 ### Added

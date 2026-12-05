@@ -6,6 +6,7 @@ A phase starts only after explicit approval.
 | Phase | Scope | Status |
 |-------|-------|--------|
 | 0 | Foundation: repo, Next.js shell, FastAPI, SQLite + Alembic, docs, scripts, tests | **Done (2026-12-05)** |
+| 1-CS | Cross stitch module (approved 2026-12-05 after the reference analysis): image to DMC chart, thread key, counts, sizes, skein estimates, validation, Colour / BW / Pattern Keeper PDFs | **Done (2026-12-05), awaiting review** |
 | 1 | Projects and storage: create/list/search/edit projects, categories, status, version history, local file storage, real dashboard | Not started |
 | 2 | AI Design Studio: first image + text provider adapters, settings screen, text-to-image, reference-to-image, reference editing with preservation options, variations, image history, Pillow/OpenCV processing | Not started |
 | 3 | Pattern Writer: structured pattern model, all six categories, US terms with UK conversion, materials, gauge, abbreviations, rounds/rows, stitch counts, assembly | Not started |

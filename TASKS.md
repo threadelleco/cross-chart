@@ -15,6 +15,31 @@
 - [x] Verified both servers start and the health endpoint responds
 - [x] Backend tests, lint; frontend typecheck, lint, build
 
+## Cross stitch module (done 2026-12-05, awaiting review)
+
+- [x] Separate `app/modules/cross_stitch/` package (no shared code with crochet)
+- [x] DMC colour table (454 colours, MIT licensed source, documented corrections)
+- [x] Image to grid: safe upload, resize, transparency, k-means in Lab, DMC matching, rare-colour merge
+- [x] Thread key with symbols, stitch counts, strands, skein estimates
+- [x] Finished size for 11/14/16/18 count, fabric cut size with margins, needle size
+- [x] Validation before every export
+- [x] Colour PDF: cover, materials + instructions + page map, chart pages with overlap, thread key
+- [x] Black & white PDF: greyscale cover, symbol chart, shaded overlap, grey dominant symbol, automatic no-colour check
+- [x] Pattern Keeper PDF: whole chart on one page, symbols as embedded-font text, thread key pages
+- [x] A4 and US Letter; overlap 0-5
+- [x] API routes and file storage under `storage/cross_stitch/`
+- [x] Cross Stitch page in the studio (upload, settings, chart preview, thread key, sizes, checks, downloads)
+- [x] 27 new backend tests; full test script green
+
+Not done yet (next steps, need approval):
+- [ ] Test the PK PDF inside the real Pattern Keeper app (cannot be done from here)
+- [ ] Backstitch, fractional stitches, French knots, beads
+- [ ] Editing the chart by hand (change a cell / swap a thread)
+- [ ] Anchor and other thread brands
+- [ ] Logo / branding and licence page
+- [ ] Save patterns as Projects in the database (Phase 1)
+- [ ] Frontend component and browser tests (Vitest / Playwright)
+
 ## Phase 1: Projects and storage (awaiting approval)
 
 - [ ] Project CRUD API + schemas
