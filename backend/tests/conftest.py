@@ -8,7 +8,6 @@ from pathlib import Path
 _TMP = Path(tempfile.mkdtemp(prefix="threadelle-test-"))
 os.environ["THREADELLE_STORAGE_DIR"] = str(_TMP)
 os.environ["THREADELLE_DATABASE_URL"] = f"sqlite:///{(_TMP / 'test.db').as_posix()}"
-os.environ["THREADELLE_IMAGE_API_KEY"] = "test-secret-should-never-leak"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

@@ -8,8 +8,8 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Threadelle Crochet Pattern Studio",
-  description: "Design, write, validate and publish crochet patterns.",
+  title: "Threadelle Cross Stitch",
+  description: "Turn any picture into a counted cross stitch chart with DMC threads and printable PDFs.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

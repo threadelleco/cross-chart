@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.0] - 2026-12-06 - Threadelle Cross Stitch
+
+### Changed
+- The app is now cross stitch only and is named Threadelle Cross Stitch. Crochet tools become a
+  separate app with their own repository.
+- New theme: Aida cloth background with a faint grid, navy text, floss red accent, fern green for
+  passed checks, and a cross stitch logo.
+- New home page that leads to the chart maker; sidebar has Home and New chart.
+- `/api/system/status` no longer reports AI providers.
+
+### Removed
+- Crochet placeholder pages (Design Studio, Pattern Writer, Validation, PDF Builder, Quality
+  Control) and the Settings page.
+- AI provider interfaces and `THREADELLE_IMAGE_*` / `THREADELLE_TEXT_*` settings.
+- Empty `app/services/` packages.
+
 ## [0.2.0] - 2026-12-05 - Cross stitch module
 
 ### Added

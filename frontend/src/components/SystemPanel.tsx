@@ -1,16 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { API_BASE_URL, getHealth, getSystemStatus, type Health, type ProviderStatus, type SystemStatus } from "@/lib/api";
+import { API_BASE_URL, getHealth, getSystemStatus, type Health, type SystemStatus } from "@/lib/api";
 
-function providerLabel(p: ProviderStatus): string {
-  if (p.verified) return "Verified";
-  if (!p.adapter_available) return "Not configured";
-  if (!p.api_key_present) return "Key missing";
-  return "Not yet verified";
-}
-
-/** Shows real backend health and AI configuration, read from the API. */
+/** Shows real backend health, read from the API. */
 export function SystemPanel() {
   const [health, setHealth] = useState<Health | null>(null);
   const [status, setStatus] = useState<SystemStatus | null>(null);
@@ -29,8 +22,6 @@ export function SystemPanel() {
     ? [
         ["API", health.status === "ok" ? "Online" : "Degraded"],
         ["Database", `${status.database_backend} · ${health.database}`],
-        ["Image AI", providerLabel(status.providers.image)],
-        ["Text AI", providerLabel(status.providers.text)],
         ["Version", health.version],
       ]
     : [];
@@ -39,7 +30,7 @@ export function SystemPanel() {
     <aside className="h-fit rounded-xl border border-rule bg-paper p-6" data-testid="system-panel">
       <h2 className="font-display text-lg">System</h2>
       {error ? (
-        <p className="mt-3 text-sm text-clay">{error}</p>
+        <p className="mt-3 text-sm text-floss">{error}</p>
       ) : !health ? (
         <p className="mt-3 text-sm text-ink-faint">Checking…</p>
       ) : (

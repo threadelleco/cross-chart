@@ -138,7 +138,7 @@ export default function CrossStitchPage() {
   return (
     <div className="mx-auto max-w-6xl px-10 py-12">
       <header className="border-b border-rule pb-8">
-        <p className="text-xs uppercase tracking-[0.2em] text-ink-faint">Grid chart module</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-floss">New chart</p>
         <h1 className="mt-2 font-display text-5xl tracking-tight">Cross Stitch</h1>
         <p className="mt-3 max-w-2xl text-ink-soft">
           Upload an image and get a counted cross stitch chart with DMC threads, stitch counts and three PDF editions.
@@ -211,7 +211,7 @@ export default function CrossStitchPage() {
           >
             {busy ? "Making chart…" : "Make chart"}
           </button>
-          {error ? <p className="text-sm text-clay" role="alert">{error}</p> : null}
+          {error ? <p className="text-sm text-floss" role="alert">{error}</p> : null}
         </div>
       </form>
 
@@ -337,7 +337,7 @@ export default function CrossStitchPage() {
                 <h3 className="font-display text-lg">Checks</h3>
                 <ul className="mt-3 space-y-1.5">
                   {result.checks.map((c) => (
-                    <li key={c.name} className={c.ok ? "text-sage" : "text-clay"}>
+                    <li key={c.name} className={c.ok ? "text-fern" : "text-floss"}>
                       {c.ok ? "✓" : "✗"} {c.message}
                     </li>
                   ))}

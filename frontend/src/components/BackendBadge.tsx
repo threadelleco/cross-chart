@@ -23,7 +23,7 @@ export function BackendBadge() {
     };
   }, []);
 
-  const dot = state.kind === "online" ? "bg-sage" : state.kind === "offline" ? "bg-clay" : "bg-ink-faint";
+  const dot = state.kind === "online" ? "bg-fern" : state.kind === "offline" ? "bg-floss" : "bg-ink-faint";
   const label =
     state.kind === "online" ? `Backend online · v${state.version}` : state.kind === "offline" ? "Backend offline" : "Checking backend…";
 

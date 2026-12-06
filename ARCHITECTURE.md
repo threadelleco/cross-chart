@@ -10,10 +10,8 @@
    api/          HTTP routes
    core/         settings (.env), logging
    db/ models/   SQLAlchemy 2.x, Alembic migrations
-   providers/    AI adapter interfaces + registry (provider-independent)
    modules/      pattern-type modules (own model, calculators, validators, exports)
      cross_stitch/   grid charts: image -> Pattern JSON -> Colour / BW / PK PDFs
-   services/     engines: imaging, patterns, validation, pdf, storage
         |
         v
  storage/  (local disk)  threadelle.db, images, PDFs, uploads, logs
@@ -23,18 +21,13 @@
 
 - **Local-first.** All data and generated files live in `storage/` on the user's PC by default
   (`THREADELLE_STORAGE_DIR` overrides the location).
-- **Secrets stay server-side.** Keys are `SecretStr` in `app/core/config.py`. `/api/system/status`
-  reports only `api_key_present` booleans. The frontend only knows `NEXT_PUBLIC_API_BASE_URL`.
-- **Provider-independent AI.** `app/providers/base.py` defines `ImageProvider` and `TextProvider`.
-  Concrete vendors register in `app/providers/registry.py`. With no adapter or key configured,
-  lookups raise `ProviderNotConfiguredError`; nothing is ever simulated.
+- **Settings stay server-side.** `.env` is read only by the backend. The frontend only knows
+  `NEXT_PUBLIC_API_BASE_URL`.
 - **PostgreSQL-ready.** The database URL is configurable. Models use portable types, non-native
   enums, UUID string keys, and a constraint naming convention; Alembic runs in batch mode so the
   same migrations work on SQLite and PostgreSQL.
-- **Modular engines.** Each engine in `app/services/` is independent and testable on its own.
 - **One module per pattern type.** `app/modules/<type>/` owns its data model, calculators,
-  validators and export profiles. Modules never import each other, so cross stitch logic can
-  never leak into crochet logic. The pattern data (JSON) is the source of truth; PDFs are always
+  validators and export profiles. The pattern data (JSON) is the source of truth; PDFs are always
   regenerated from it.
 
 ## Cross stitch module (`app/modules/cross_stitch/`)
@@ -57,7 +50,7 @@ API (`app/api/cross_stitch.py`): `GET /api/cross-stitch/options`, `POST /api/cro
 (multipart upload), `GET /api/cross-stitch/patterns/{id}`, `GET .../{id}/preview.png`,
 `GET .../{id}/pdf/{colour|bw|pk}?page_size=A4|LETTER&overlap=0-5`.
 Files: `storage/cross_stitch/<id>/pattern.json`, `source.png`, `preview.png`, `exports/*.pdf`.
-Patterns are not in the database yet; that comes with the Projects phase.
+Patterns are not in the database yet; that comes with the saved charts phase.
 
 ## Backend
 
@@ -71,10 +64,10 @@ Patterns are not in the database yet; that comes with the Projects phase.
 | `app/api/routes.py` | `GET /api/health`, `GET /api/system/status` |
 | `alembic/` | Migrations (`0001` creates `projects`) |
 
-### API (Phase 0)
+### API
 
 - `GET /api/health` → `{status, app, version, environment, database, time}`; 503 if the database fails.
-- `GET /api/system/status` → database backend and per-provider status (no secrets).
+- `GET /api/system/status` → version and database backend (no secrets).
 - `GET /docs` → interactive OpenAPI docs.
 
 ## Frontend
@@ -83,19 +76,17 @@ Next.js 16 App Router, React 19, TypeScript, Tailwind CSS 4.
 
 | Path | Purpose |
 |------|---------|
-| `src/app/layout.tsx` | Studio shell: sidebar + main area, Fraunces (display) and Geist (UI) fonts |
-| `src/app/page.tsx` | Dashboard: projects area, categories, module cards, live system panel |
-| `src/app/<module>/page.tsx` | Planned-module pages (honest "not built yet") |
-| `src/app/settings/page.tsx` | Provider configuration status and instructions |
+| `src/app/layout.tsx` | App shell: sidebar + main area, Fraunces (display) and Geist (UI) fonts |
+| `src/app/globals.css` | Theme colours (Aida, ink, floss red, fern green) and the Aida grid background |
+| `src/app/page.tsx` | Home: introduction, "Make a new chart" button, live system panel |
+| `src/app/cross-stitch/page.tsx` | Chart maker: upload, settings, preview, thread key, checks, PDF downloads |
 | `src/lib/api.ts` | Typed client for the backend |
-| `src/lib/modules.ts` | Module list, phases and planned scope |
-| `src/components/` | Sidebar, BackendBadge (live health), SystemPanel, ModulePlaceholder |
+| `src/components/` | Sidebar, StitchMark (logo), BackendBadge (live health), SystemPanel |
 
-## Desktop and cloud later
+## Website later
 
-- **Tauri** (planned): wraps the Next.js UI and launches the backend as a sidecar.
-- **Cloud** (optional, planned): swap SQLite for PostgreSQL via `THREADELLE_DATABASE_URL` and
-  move `storage/` behind the storage service interface.
+Planned: frontend on Vercel, backend on Railway or Render, PostgreSQL via
+`THREADELLE_DATABASE_URL`, cloud file storage instead of `storage/`, and a login.
 
 ## Windows note
 

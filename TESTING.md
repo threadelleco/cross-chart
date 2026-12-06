@@ -19,10 +19,9 @@ Tests use a temporary storage folder and SQLite file, never `storage/`.
 | `test_health.py::test_health_ok` | `/api/health` returns 200 with database `ok` |
 | `test_health.py::test_root_points_to_health` | `/` links to the health endpoint |
 | `test_health.py::test_cors_allows_frontend_origin` | CORS header for `http://localhost:3000` |
-| `test_health.py::test_system_status_never_exposes_secrets` | A configured key value never appears in the API response |
+| `test_health.py::test_system_status_reports_version_and_database` | Status shows the database type and no provider data |
 | `test_database.py::test_alembic_upgrade_creates_tables` | `alembic upgrade head` creates `projects` on a fresh database |
 | `test_database.py::test_project_model_roundtrip` | Project insert/read with defaults |
-| `test_providers.py::test_unconfigured_providers_raise_instead_of_faking` | No provider means an error, not a fake result |
 
 ### Cross stitch module (`test_cross_stitch_*.py`)
 
@@ -51,7 +50,7 @@ Lint: `.\.venv\Scripts\python.exe -m ruff check app tests`
 - Lint: `npm run lint`
 - Production build: `npm run build`
 
-Component tests (Vitest) and a browser smoke test (Playwright) are planned for Phase 1.
+Component tests (Vitest) and a browser smoke test (Playwright) are planned.
 
 ## Manual smoke test
 

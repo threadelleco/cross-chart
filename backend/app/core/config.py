@@ -1,13 +1,12 @@
 """Application settings, loaded from environment variables and the root .env file.
 
-Secrets (AI provider keys) live only here on the server. They are never sent
-to the browser: the API exposes whether a provider is configured, never the key.
+Settings live only on the server and are never sent to the browser.
 """
 
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -21,7 +20,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "Threadelle Crochet Pattern Studio"
+    app_name: str = "Threadelle Cross Stitch"
     environment: str = Field(default="development", alias="THREADELLE_ENV")
     log_level: str = Field(default="INFO", alias="THREADELLE_LOG_LEVEL")
 
@@ -31,12 +30,6 @@ class Settings(BaseSettings):
     storage_dir: Path = Field(default=PROJECT_ROOT / "storage", alias="THREADELLE_STORAGE_DIR")
 
     cors_origins: str = Field(default="http://localhost:3000,http://127.0.0.1:3000", alias="THREADELLE_CORS_ORIGINS")
-
-    # Provider-independent AI configuration. Provider names select an adapter.
-    image_provider: str = Field(default="none", alias="THREADELLE_IMAGE_PROVIDER")
-    image_api_key: SecretStr | None = Field(default=None, alias="THREADELLE_IMAGE_API_KEY")
-    text_provider: str = Field(default="none", alias="THREADELLE_TEXT_PROVIDER")
-    text_api_key: SecretStr | None = Field(default=None, alias="THREADELLE_TEXT_API_KEY")
 
     @field_validator("storage_dir", mode="before")
     @classmethod

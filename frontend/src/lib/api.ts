@@ -1,6 +1,6 @@
 /**
  * Browser-side client for the Threadelle backend.
- * Only the public base URL lives here; provider API keys stay on the server.
+ * Only the public base URL lives here; nothing secret is sent to the browser.
  */
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
@@ -13,18 +13,9 @@ export type Health = {
   time: string;
 };
 
-export type ProviderStatus = {
-  kind: "image" | "text";
-  provider: string;
-  adapter_available: boolean;
-  api_key_present: boolean;
-  verified: boolean;
-};
-
 export type SystemStatus = {
   version: string;
   database_backend: string;
-  providers: { image: ProviderStatus; text: ProviderStatus };
 };
 
 async function getJson<T>(path: string): Promise<T> {

@@ -29,9 +29,9 @@ def test_project_model_roundtrip(tmp_path):
     engine = create_engine(f"sqlite:///{(tmp_path / 'orm.db').as_posix()}")
     Base.metadata.create_all(engine)
     with Session(engine) as s:
-        s.add(Project(name="Bunny amigurumi"))
+        s.add(Project(name="Rose sampler"))
         s.commit()
         p = s.query(Project).one()
         assert p.status == ProjectStatus.draft
-        assert p.category == "amigurumi"
+        assert p.category == "cross_stitch"
         assert len(p.id) == 36

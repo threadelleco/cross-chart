@@ -1,7 +1,7 @@
 [project]
 name = "threadelle-backend"
-version = "0.2.0"
-description = "Threadelle Crochet Pattern Studio API"
+version = "0.3.0"
+description = "Threadelle Cross Stitch API"
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]

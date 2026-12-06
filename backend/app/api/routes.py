@@ -1,4 +1,4 @@
-"""Phase 0 HTTP routes: health and safe system status."""
+"""HTTP routes: health and safe system status."""
 
 import logging
 from datetime import UTC, datetime
@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 from app import __version__
 from app.core.config import get_settings
 from app.db.session import get_db
-from app.providers.registry import provider_status
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -54,5 +53,4 @@ def system_status() -> dict[str, object]:
     return {
         "version": __version__,
         "database_backend": settings.resolved_database_url.split(":", 1)[0],
-        "providers": provider_status(settings),
     }

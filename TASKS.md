@@ -8,7 +8,6 @@
 - [x] Next.js 16 + React 19 + TypeScript + Tailwind 4 frontend with studio shell
 - [x] FastAPI backend with settings, logging, error handler, CORS
 - [x] SQLite via SQLAlchemy 2.1, Alembic migration `0001` (projects table)
-- [x] Provider-independent AI interfaces (no vendor adapters yet)
 - [x] `/api/health` and `/api/system/status`
 - [x] Docs: README, ARCHITECTURE, ROADMAP, TASKS, CHANGELOG, TESTING, .env.example, .gitignore
 - [x] Scripts: `setup.ps1`, `dev.ps1`, `test.ps1`
@@ -17,7 +16,7 @@
 
 ## Cross stitch module (done 2026-12-05, awaiting review)
 
-- [x] Separate `app/modules/cross_stitch/` package (no shared code with crochet)
+- [x] `app/modules/cross_stitch/` package
 - [x] DMC colour table (454 colours, MIT licensed source, documented corrections)
 - [x] Image to grid: safe upload, resize, transparency, k-means in Lab, DMC matching, rare-colour merge
 - [x] Thread key with symbols, stitch counts, strands, skein estimates
@@ -28,7 +27,7 @@
 - [x] Pattern Keeper PDF: whole chart on one page, symbols as embedded-font text, thread key pages
 - [x] A4 and US Letter; overlap 0-5
 - [x] API routes and file storage under `storage/cross_stitch/`
-- [x] Cross Stitch page in the studio (upload, settings, chart preview, thread key, sizes, checks, downloads)
+- [x] Cross Stitch page (upload, settings, chart preview, thread key, sizes, checks, downloads)
 - [x] 27 new backend tests; full test script green
 
 Not done yet (next steps, need approval):
@@ -36,18 +35,25 @@ Not done yet (next steps, need approval):
 - [ ] Backstitch, fractional stitches, French knots, beads
 - [ ] Editing the chart by hand (change a cell / swap a thread)
 - [ ] Anchor and other thread brands
-- [ ] Logo / branding and licence page
-- [ ] Save patterns as Projects in the database (Phase 1)
+- [ ] Licence page
+- [ ] Save charts in the database (saved charts)
 - [ ] Frontend component and browser tests (Vitest / Playwright)
 
-## Phase 1: Projects and storage (awaiting approval)
+## Cross stitch only (done 2026-12-06)
 
-- [ ] Project CRUD API + schemas
-- [ ] Project search and category/status filters
-- [ ] Version history table
-- [ ] Local storage service for uploads and generated files
-- [ ] Dashboard wired to real projects; New project flow
-- [ ] Frontend component tests (Vitest) and browser smoke test (Playwright)
+- [x] Removed crochet placeholder pages (Design Studio, Pattern Writer, Validation, PDF Builder, Quality Control) and Settings
+- [x] Removed AI provider interfaces, provider settings and empty service packages
+- [x] Renamed to Threadelle Cross Stitch (UI, API, docs); version 0.3.0
+- [x] New theme: Aida cloth background, navy text, floss red accent, cross stitch logo
+- [x] New home page with a "Make a new chart" button
+- [x] Crochet plans saved for the separate crochet app
+
+## Public website (planned, needs approval)
+
+- [ ] Login
+- [ ] Cloud file storage instead of `storage/`
+- [ ] PostgreSQL
+- [ ] Deploy frontend (Vercel) and backend (Railway or Render), CORS and env settings
 
 ## Backlog
 
