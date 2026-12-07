@@ -91,3 +91,35 @@ def summary(p: Pattern) -> dict:
         },
         "skeins": {e.thread.code: skeins_needed(e.count, i.fabric_count, i.strands) for e in p.palette},
     }
+
+
+# Skill level, worked out from the chart so the guide page can say it honestly.
+# "Confetti" stitches are single stitches with no same-colour neighbour (up/down/left/right);
+# lots of them mean many thread starts and stops, which is the main thing that makes a chart hard.
+def confetti_share(p: Pattern) -> float:
+    if not p.stitched_cells:
+        return 0.0
+    lonely = 0
+    g, w, h = p.grid, p.width, p.height
+    for r in range(h):
+        row = g[r]
+        for c in range(w):
+            v = row[c]
+            if v < 0:
+                continue
+            if (c > 0 and row[c - 1] == v) or (c + 1 < w and row[c + 1] == v) \
+                    or (r > 0 and g[r - 1][c] == v) or (r + 1 < h and g[r + 1][c] == v):
+                continue
+            lonely += 1
+    return lonely / p.stitched_cells
+
+
+def skill_level(p: Pattern) -> tuple[str, str]:
+    """("Beginner" | "Intermediate" | "Advanced", short reason)."""
+    colours, stitches, confetti = len(p.palette), p.stitched_cells, confetti_share(p)
+    why = f"{colours} colours, {stitches:,} stitches, {confetti:.0%} single 'confetti' stitches"
+    if colours > 30 or stitches > 40_000 or confetti > 0.15:
+        return "Advanced", why
+    if colours <= 10 and stitches <= 6_000 and confetti < 0.05:
+        return "Beginner", why
+    return "Intermediate", why

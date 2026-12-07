@@ -97,7 +97,31 @@ export type ProjectSummary = {
   updated_at: string;
   build: { width?: number; max_colours?: number; min_stitches?: number };
   pdf: { page_size: string; overlap: number };
+  export: ExportChoices;
+  checklist: Checklist;
   pdfs_ready: Record<ProjectProfile, boolean>;
+};
+
+/** Extra PDF pages and marks for one project. */
+export type ExportChoices = { guide: boolean; license: boolean; watermark: boolean };
+
+export const CHECKLIST_ITEMS = ["title", "shop", "license", "watermark", "copyright", "guide", "colours"] as const;
+export type ChecklistItem = (typeof CHECKLIST_ITEMS)[number];
+export type Checklist = {
+  items: Record<ChecklistItem, boolean>;
+  status: "open" | "confirmed" | "skipped";
+  updated_at: string | null;
+};
+
+export type PublishingSettings = {
+  shop_name: string;
+  license_text: string;
+  connect_text: string;
+  watermark_text: string;
+  defaults: Omit<PublishingSettings, "defaults" | "limits">;
+  limits: Record<string, number>;
+  changed?: boolean;
+  projects_updated?: number;
 };
 
 export type ProjectList = { total: number; offset: number; items: ProjectSummary[] };
@@ -132,6 +156,24 @@ export const renameProject = (id: string, name: string) =>
     body: JSON.stringify({ name }),
   });
 export const deleteProject = (id: string) => send<void>(projectPath(id), { method: "DELETE" });
+const patchProject = (id: string, body: object) =>
+  send<ProjectSummary>(projectPath(id), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+export const setExportChoices = (id: string, choices: Partial<ExportChoices>) => patchProject(id, { export: choices });
+export const setChecklist = (id: string, items?: Partial<Record<ChecklistItem, boolean>>, status?: Checklist["status"]) =>
+  patchProject(id, { checklist: { items, status } });
+
+export const getPublishing = () => getJson<PublishingSettings>("/api/settings/publishing");
+export const savePublishing = (values: Partial<Pick<PublishingSettings, "shop_name" | "license_text" | "connect_text" | "watermark_text">>) =>
+  send<PublishingSettings>("/api/settings/publishing", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(values),
+  });
+
 export const rebuildProject = (id: string, form: FormData) =>
   send<ProjectResult>(`${projectPath(id)}/rebuild`, { method: "POST", body: form });
 export const getBackups = () => getJson<BackupInfo>("/api/projects/backups");

@@ -10,6 +10,7 @@ const ITEMS = [
   { href: "/", label: "Home" },
   { href: "/projects", label: "Previous work" },
   { href: "/cross-stitch", label: "New chart" },
+  { href: "/settings", label: "Shop & license" },
 ];
 
 /** A saved chart opened for editing (/cross-stitch?project=...) belongs to Previous work. */

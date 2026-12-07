@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { ExportChecklist } from "@/components/ExportChecklist";
 import {
   API_BASE_URL,
   createCrossStitch,
@@ -17,7 +18,7 @@ import {
 
 const FABRIC_COUNTS = [11, 14, 16, 18];
 const PROFILES = [
-  { key: "colour", label: "Colour PDF", note: "Coloured squares with symbols, cover, instructions, thread key." },
+  { key: "colour", label: "Colour PDF", note: "Coloured squares with symbols, cover, step-by-step guide, thread key, terms of use." },
   { key: "bw", label: "Black & white PDF", note: "Symbols only, ink-light, checked for zero colour." },
   { key: "pk", label: "Pattern Keeper PDF", note: "Whole chart on one large page plus thread key." },
 ];
@@ -337,21 +338,36 @@ function ChartMaker({ projectId }: { projectId: string | null }) {
                 </select>
               </label>
             </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              {PROFILES.map((pr) => (
-                <a
-                  key={pr.key}
-                  href={crossStitchPdfUrl(result.id, pr.key, pageSize, overlap)}
-                  className="rounded-lg border border-rule bg-white p-4 transition hover:border-ink/40"
-                >
-                  <span className="font-medium">{pr.label}</span>
-                  <span className="mt-1 block text-xs text-ink-soft">{pr.note}</span>
+            <ExportChecklist
+              project={result.project}
+              title={p.info.title}
+              onChange={(project) => setResult((r) => (r ? { ...r, project } : r))}
+            />
+            {result.project.checklist.status === "open" ? (
+              <p className="mt-4 text-sm text-ink-faint">Downloads unlock after the checklist is confirmed or skipped.</p>
+            ) : (
+              <>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  {PROFILES.map((pr) => (
+                    <a
+                      key={pr.key}
+                      href={crossStitchPdfUrl(result.id, pr.key, pageSize, overlap)}
+                      className="rounded-lg border border-rule bg-white p-4 transition hover:border-ink/40"
+                    >
+                      <span className="font-medium">
+                        {pr.label}
+                        {result.project.export.watermark ? " (sample)" : ""}
+                      </span>
+                      <span className="mt-1 block text-xs text-ink-soft">{pr.note}</span>
+                    </a>
+                  ))}
+                </div>
+                <a href={projectZipUrl(result.id)} className="mt-3 inline-block text-sm text-ink underline decoration-rule underline-offset-4 hover:text-floss">
+                  Download all three PDFs as one zip
                 </a>
-              ))}
-            </div>
-            <a href={projectZipUrl(result.id)} className="mt-3 inline-block text-sm text-ink underline decoration-rule underline-offset-4 hover:text-floss">
-              Download all three PDFs as one zip
-            </a>
+              </>
+            )}
+
           </div>
 
           <div className="rounded-xl border border-rule bg-paper p-6">

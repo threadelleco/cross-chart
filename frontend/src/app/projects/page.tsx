@@ -71,6 +71,16 @@ function ProjectCard({
           {p.designer ? ` · ${p.designer}` : ""}
         </p>
         <p className="mt-0.5 text-xs text-ink-faint">{formatDate(p.updated_at)}</p>
+        <p className="mt-0.5 text-xs">
+          {p.checklist?.status === "confirmed" ? (
+            <span className="text-fern">✓ Checklist confirmed</span>
+          ) : p.checklist?.status === "skipped" ? (
+            <span className="text-ink-faint">Checklist skipped</span>
+          ) : (
+            <span className="text-floss">Checklist not done</span>
+          )}
+          {p.export?.watermark ? <span className="ml-2 text-ink-soft">· Sample watermark on</span> : null}
+        </p>
 
         <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
           {PDFS.map((pdf) => (
