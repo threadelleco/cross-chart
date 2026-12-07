@@ -31,7 +31,3 @@ Thumbs.db
 *.db
 *.db-shm
 *.db-wal
-
-# Crochet web app local data (PDFs, password, API key) and venv
-crochet-web-app/data/
-crochet-web-app/.venv/
