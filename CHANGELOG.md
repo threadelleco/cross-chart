@@ -2,7 +2,25 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-07 - Previous work and backups
+
 ### Added
+- **Previous work** page (sidebar, under Home): every chart is saved automatically as a project
+  with its Colour, Black & white and Pattern Keeper PDFs. Search, newest first, thumbnails,
+  "Show more" paging, download each PDF or all three as a zip, open to re-edit, rename, delete
+  (to `storage/cross_stitch_trash/`).
+- Re-editing: an opened chart can be rebuilt with new settings or a new picture and keeps its
+  place; its PDFs are remade automatically.
+- Backups: download all charts as one zip, restore from a zip (adds only missing charts), and an
+  automatic daily backup zip in `Documents\Threadelle Backups` (`THREADELLE_BACKUP_DIR`,
+  `THREADELLE_BACKUP_KEEP`).
+- `app/projects/` (store and backup) and `/api/projects` routes; 15 new backend tests.
+
+### Changed
+- `GET /api/cross-stitch/patterns/{id}/pdf/...` now serves the saved PDF; a different page size or
+  overlap becomes the chart's saved setting.
+
+### Earlier unreleased
 - Every page of every exported PDF (Colour, Black & white, Pattern Keeper) now shows a small,
   centred "Copyright ©2026 QuietCrossStitch" line at the bottom. The text lives in one constant,
   `COPYRIGHT_NOTICE` in `backend/app/modules/cross_stitch/pdf/render.py`.

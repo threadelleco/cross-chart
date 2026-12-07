@@ -4,6 +4,8 @@ Run with:  uvicorn app.main:app --reload --port 8000   (from the backend folder)
 """
 
 import logging
+import threading
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,15 +13,26 @@ from fastapi.responses import JSONResponse
 
 from app import __version__
 from app.api.cross_stitch import router as cross_stitch_router
+from app.api.projects import router as projects_router
 from app.api.routes import router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
+from app.projects.backup import auto_backup
 
 settings = get_settings()
 configure_logging(settings.log_level, settings.storage_dir / "logs")
 logger = logging.getLogger("threadelle")
 
-app = FastAPI(title=settings.app_name, version=__version__)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Refresh today's backup of all projects without slowing down start-up.
+    threading.Thread(target=auto_backup, name="startup-backup", daemon=True).start()
+    yield
+
+
+app = FastAPI(title=settings.app_name, version=__version__, lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
@@ -28,6 +41,7 @@ app.add_middleware(
 )
 app.include_router(router)
 app.include_router(cross_stitch_router)
+app.include_router(projects_router)
 
 
 @app.exception_handler(Exception)

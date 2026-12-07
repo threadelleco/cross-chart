@@ -64,7 +64,7 @@ export type CrossStitchResult = {
   checks: { name: string; ok: boolean; message: string }[];
 };
 
-export async function createCrossStitch(form: FormData): Promise<CrossStitchResult> {
+export async function createCrossStitch(form: FormData): Promise<ProjectResult> {
   const res = await fetch(`${API_BASE_URL}/api/cross-stitch/patterns`, { method: "POST", body: form });
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;
@@ -75,8 +75,80 @@ export async function createCrossStitch(form: FormData): Promise<CrossStitchResu
     } catch {}
     throw new Error(detail);
   }
-  return (await res.json()) as CrossStitchResult;
+  return (await res.json()) as ProjectResult;
 }
 
 export const crossStitchPdfUrl = (id: string, profile: string, pageSize: string, overlap: number) =>
   `${API_BASE_URL}/api/cross-stitch/patterns/${id}/pdf/${profile}?page_size=${pageSize}&overlap=${overlap}`;
+
+// ---------------------------------------------------------------- projects library
+
+export type ProjectProfile = "colour" | "bw" | "pk";
+
+export type ProjectSummary = {
+  id: string;
+  name: string;
+  designer: string;
+  width: number;
+  height: number;
+  colours: number;
+  stitches: number;
+  created_at: string;
+  updated_at: string;
+  build: { width?: number; max_colours?: number; min_stitches?: number };
+  pdf: { page_size: string; overlap: number };
+  pdfs_ready: Record<ProjectProfile, boolean>;
+};
+
+export type ProjectList = { total: number; offset: number; items: ProjectSummary[] };
+export type ProjectResult = CrossStitchResult & { project: ProjectSummary };
+export type BackupInfo = { folder: string; keep: number; made?: string | null; files: { name: string; size: number; made_at: string }[] };
+
+async function errorDetail(res: Response): Promise<string> {
+  let detail = `Request failed (${res.status})`;
+  try {
+    const body = await res.json();
+    if (typeof body.detail === "string") detail = body.detail;
+    else if (Array.isArray(body.detail)) detail = body.detail.map((d: { msg: string }) => d.msg).join("; ");
+  } catch {}
+  return detail;
+}
+
+async function send<T>(path: string, init: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE_URL}${path}`, { cache: "no-store", ...init });
+  if (!res.ok) throw new Error(await errorDetail(res));
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+const projectPath = (id: string) => `/api/projects/${encodeURIComponent(id)}`;
+
+export const listProjects = (q: string, offset = 0, limit = 48) =>
+  getJson<ProjectList>(`/api/projects?q=${encodeURIComponent(q)}&offset=${offset}&limit=${limit}`);
+export const getProject = (id: string) => send<ProjectResult>(projectPath(id), {});
+export const renameProject = (id: string, name: string) =>
+  send<ProjectSummary>(projectPath(id), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+export const deleteProject = (id: string) => send<void>(projectPath(id), { method: "DELETE" });
+export const rebuildProject = (id: string, form: FormData) =>
+  send<ProjectResult>(`${projectPath(id)}/rebuild`, { method: "POST", body: form });
+export const getBackups = () => getJson<BackupInfo>("/api/projects/backups");
+export const backupNow = () => send<BackupInfo>("/api/projects/backups", { method: "POST" });
+export const importProjects = (file: File) => {
+  const form = new FormData();
+  form.set("file", file);
+  return send<{ imported: number; skipped: number; failed: number; ids: string[] }>("/api/projects/import", {
+    method: "POST",
+    body: form,
+  });
+};
+
+export const projectThumbUrl = (id: string, version: string) =>
+  `${API_BASE_URL}${projectPath(id)}/thumb.png?v=${encodeURIComponent(version)}`;
+export const projectSourceUrl = (id: string, version: string) =>
+  `${API_BASE_URL}${projectPath(id)}/source.png?v=${encodeURIComponent(version)}`;
+export const projectPdfUrl = (id: string, profile: ProjectProfile) => `${API_BASE_URL}${projectPath(id)}/pdf/${profile}`;
+export const projectZipUrl = (id: string) => `${API_BASE_URL}${projectPath(id)}/pdfs.zip`;
+export const exportAllUrl = () => `${API_BASE_URL}/api/projects/export.zip`;

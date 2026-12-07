@@ -49,8 +49,33 @@
 API (`app/api/cross_stitch.py`): `GET /api/cross-stitch/options`, `POST /api/cross-stitch/patterns`
 (multipart upload), `GET /api/cross-stitch/patterns/{id}`, `GET .../{id}/preview.png`,
 `GET .../{id}/pdf/{colour|bw|pk}?page_size=A4|LETTER&overlap=0-5`.
-Files: `storage/cross_stitch/<id>/pattern.json`, `source.png`, `preview.png`, `exports/*.pdf`.
-Patterns are not in the database yet; that comes with the saved charts phase.
+Files: `storage/cross_stitch/<id>/pattern.json`, `project.json`, `source.png`, `preview.png`,
+`thumb.png`, `exports/*.pdf`.
+
+## Projects library and backups (`app/projects/`, `app/api/projects.py`)
+
+Every chart is a project: one folder per chart (layout above), written with atomic
+temp-file-then-rename writes. Plain folders (not database rows) keep backup and restore a matter
+of zipping and unzipping. `project.json` holds created/updated times, the build settings
+(width, max colours, merge), the PDF settings (page size, overlap), a `revision` counter and a
+small summary used by the list, so listing hundreds of charts never reads the big grids.
+
+- After a chart is made or changed, the three PDFs are saved in the background
+  (`store.make_all_pdfs`). Anything the PDFs show (title, chart, page size) clears `exports/` and
+  raises `revision`; a PDF finished for an older revision is discarded. A missing PDF is made on
+  download.
+- Delete moves the folder to `storage/cross_stitch_trash/`.
+- `backup.write_zip` puts every project into one zip (`projects/<id>/...` + `threadelle-backup.json`).
+  `backup.auto_backup` refreshes `threadelle-projects-YYYY-MM-DD.zip` in `THREADELLE_BACKUP_DIR`
+  at start-up and ~30 s after changes (bursts share one run) and keeps the newest
+  `THREADELLE_BACKUP_KEEP`. `backup.import_zip` restores only projects that are missing, checks
+  every entry name against a strict pattern (no path tricks) and every `pattern.json`.
+
+API: `GET /api/projects?q=&offset=&limit=` (newest first), `GET/PATCH/DELETE /api/projects/{id}`,
+`POST /api/projects/{id}/rebuild` (re-edit, optional new picture), `GET .../{id}/thumb.png`,
+`.../source.png`, `.../pdf/{colour|bw|pk}`, `.../pdfs.zip`, `GET /api/projects/export.zip`,
+`POST /api/projects/import`, `GET/POST /api/projects/backups`.
+The `projects` database table from Phase 0 is still unused.
 
 ## Backend
 

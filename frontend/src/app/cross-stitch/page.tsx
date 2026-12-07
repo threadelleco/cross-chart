@@ -1,12 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
   API_BASE_URL,
   createCrossStitch,
   crossStitchPdfUrl,
+  getProject,
+  projectSourceUrl,
+  projectZipUrl,
+  rebuildProject,
   type CrossStitchPattern,
-  type CrossStitchResult,
+  type ProjectResult,
 } from "@/lib/api";
 
 const FABRIC_COUNTS = [11, 14, 16, 18];
@@ -93,38 +99,95 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 const input = "w-full rounded-md border border-rule bg-white px-3 py-2 text-sm focus:border-ink/40 focus:outline-none";
 
 export default function CrossStitchPage() {
+  // useSearchParams needs a Suspense boundary (see next/dist/docs use-search-params.md).
+  return (
+    <Suspense fallback={<div className="px-10 py-12 text-ink-faint">Loading…</div>}>
+      <ChartMakerRoute />
+    </Suspense>
+  );
+}
+
+/** Charts made in this browser tab, so switching the page to the new project does not fetch it again. */
+const justMade = new Map<string, ProjectResult>();
+
+function ChartMakerRoute() {
+  const projectId = useSearchParams().get("project");
+  // A new key gives a fresh page for each project (and for "new chart").
+  return <ChartMaker key={projectId ?? "new"} projectId={projectId} />;
+}
+
+const cellFor = (width: number) => Math.max(3, Math.min(12, Math.floor(900 / width)));
+
+function ChartMaker({ projectId }: { projectId: string | null }) {
+  const router = useRouter();
+  const cached = projectId ? justMade.get(projectId) ?? null : null;
   const [file, setFile] = useState<File | null>(null);
-  const [sourceUrl, setSourceUrl] = useState<string | null>(null);
+  const [sourceUrl, setSourceUrl] = useState<string | null>(
+    cached ? projectSourceUrl(cached.id, cached.project.updated_at) : null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<CrossStitchResult | null>(null);
-  const [cell, setCell] = useState(6);
+  const [result, setResult] = useState<ProjectResult | null>(cached);
+  const [cell, setCell] = useState(cached ? cellFor(cached.pattern.width) : 6);
   const [symbols, setSymbols] = useState(true);
-  const [pageSize, setPageSize] = useState("A4");
-  const [overlap, setOverlap] = useState(3);
+  const [pageSize, setPageSize] = useState(cached?.project.pdf.page_size ?? "A4");
+  const [overlap, setOverlap] = useState(cached?.project.pdf.overlap ?? 3);
+  const [loadingProject, setLoadingProject] = useState(Boolean(projectId && !cached));
+
+  function show(r: ProjectResult) {
+    setResult(r);
+    setPageSize(r.project.pdf.page_size);
+    setOverlap(r.project.pdf.overlap);
+    setCell(cellFor(r.pattern.width));
+  }
+
+  // Open a saved project (?project=<id>).
+  useEffect(() => {
+    let cancelled = false;
+    if (!projectId) return; // also refreshes a cached chart (it may have been renamed since)
+    getProject(projectId)
+      .then((r) => {
+        if (cancelled) return;
+        show(r);
+        setSourceUrl(projectSourceUrl(r.id, r.project.updated_at));
+      })
+      .catch((err) => !cancelled && setError(err instanceof Error ? err.message : "Could not open this chart."))
+      .finally(() => !cancelled && setLoadingProject(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
 
   function chooseFile(f: File | null) {
     setFile(f);
     setSourceUrl((old) => {
-      if (old) URL.revokeObjectURL(old);
-      return f ? URL.createObjectURL(f) : null;
+      if (old?.startsWith("blob:")) URL.revokeObjectURL(old);
+      if (f) return URL.createObjectURL(f);
+      return result ? projectSourceUrl(result.id, result.project.updated_at) : null;
     });
   }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!file) {
+    const editing = projectId && result?.id === projectId;
+    if (!file && !editing) {
       setError("Choose an image first.");
       return;
     }
     const form = new FormData(e.currentTarget);
-    form.set("file", file);
+    if (file) form.set("file", file);
     setBusy(true);
     setError(null);
     try {
-      const r = await createCrossStitch(form);
-      setResult(r);
-      setCell(Math.max(3, Math.min(12, Math.floor(900 / r.pattern.width))));
+      if (editing) {
+        show(await rebuildProject(projectId, form));
+      } else {
+        const r = await createCrossStitch(form);
+        justMade.set(r.id, r);
+        show(r);
+        // From now on this page edits the saved project; it is listed under Previous work.
+        router.replace(`/cross-stitch?project=${r.id}`, { scroll: false });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : `Cannot reach the backend at ${API_BASE_URL}.`);
     } finally {
@@ -134,20 +197,42 @@ export default function CrossStitchPage() {
 
   const s = result?.summary;
   const p = result?.pattern;
+  const editing = Boolean(projectId && result?.id === projectId);
+  const build = result?.project.build;
 
   return (
     <div className="mx-auto max-w-6xl px-10 py-12">
       <header className="border-b border-rule pb-8">
-        <p className="text-xs uppercase tracking-[0.2em] text-floss">New chart</p>
-        <h1 className="mt-2 font-display text-5xl tracking-tight">Cross Stitch</h1>
-        <p className="mt-3 max-w-2xl text-ink-soft">
-          Upload an image and get a counted cross stitch chart with DMC threads, stitch counts and three PDF editions.
-          Colours are reduced and matched to DMC by a fixed colour algorithm on this computer. No AI is used and no
-          image leaves this machine.
-        </p>
+        <p className="text-xs uppercase tracking-[0.2em] text-floss">{editing ? "Saved chart" : "New chart"}</p>
+        <h1 className="mt-2 font-display text-5xl tracking-tight">{editing && p ? p.info.title : "Cross Stitch"}</h1>
+        {editing ? (
+          <p className="mt-3 max-w-2xl text-ink-soft">
+            This chart is saved in{" "}
+            <Link href="/projects" className="text-ink underline decoration-rule underline-offset-4 hover:text-floss">
+              Previous work
+            </Link>
+            . Change the settings (or choose a new picture) and press Update chart; the saved chart and its three PDFs
+            are updated automatically.{" "}
+            <Link href="/cross-stitch" className="text-floss hover:underline">
+              Start a new chart instead
+            </Link>
+          </p>
+        ) : (
+          <p className="mt-3 max-w-2xl text-ink-soft">
+            Upload an image and get a counted cross stitch chart with DMC threads, stitch counts and three PDF editions.
+            Colours are reduced and matched to DMC by a fixed colour algorithm on this computer. No AI is used and no
+            image leaves this machine. Every chart is saved automatically under Previous work.
+          </p>
+        )}
       </header>
 
-      <form onSubmit={onSubmit} className="mt-10 grid gap-8 lg:grid-cols-[1fr_320px]">
+      {loadingProject ? <p className="mt-6 text-sm text-ink-faint">Opening saved chart…</p> : null}
+
+      <form
+        key={editing && result ? `${result.id}-${result.project.updated_at}` : "new"}
+        onSubmit={onSubmit}
+        className="mt-10 grid gap-8 lg:grid-cols-[1fr_320px]"
+      >
         <div className="rounded-xl border border-rule bg-paper p-6">
           <h2 className="font-display text-lg">1. Image</h2>
           <input
@@ -157,7 +242,10 @@ export default function CrossStitchPage() {
             className="mt-3 block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-ink file:px-4 file:py-2 file:text-paper"
             aria-label="Image file"
           />
-          <p className="mt-2 text-xs text-ink-faint">PNG, JPEG, WEBP, GIF or BMP, up to 15 MB. Transparent areas stay unstitched.</p>
+          <p className="mt-2 text-xs text-ink-faint">
+            PNG, JPEG, WEBP, GIF or BMP, up to 15 MB. Transparent areas stay unstitched.
+            {editing ? " Leave empty to keep the saved picture." : ""}
+          </p>
           {sourceUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={sourceUrl} alt="Uploaded source" className="mt-4 max-h-72 rounded-md border border-rule object-contain" />
@@ -167,23 +255,23 @@ export default function CrossStitchPage() {
         <div className="space-y-4 rounded-xl border border-rule bg-paper p-6">
           <h2 className="font-display text-lg">2. Settings</h2>
           <Field label="Title">
-            <input name="title" defaultValue="Untitled cross stitch" maxLength={120} className={input} />
+            <input name="title" defaultValue={editing && p ? p.info.title : "Untitled cross stitch"} maxLength={120} className={input} />
           </Field>
           <Field label="Designer">
-            <input name="designer" maxLength={120} className={input} />
+            <input name="designer" defaultValue={editing && p ? p.info.designer : ""} maxLength={120} className={input} />
           </Field>
           <Field label="Copyright line" hint="e.g. 2026 Threadelle">
-            <input name="copyright" maxLength={160} className={input} />
+            <input name="copyright" defaultValue={editing && p ? p.info.copyright : ""} maxLength={160} className={input} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Width" hint="stitches">
-              <input name="width" type="number" min={10} max={300} defaultValue={100} className={input} />
+              <input name="width" type="number" min={10} max={300} defaultValue={(editing && build?.width) || 100} className={input} />
             </Field>
             <Field label="Max colours">
-              <input name="max_colours" type="number" min={2} max={60} defaultValue={20} className={input} />
+              <input name="max_colours" type="number" min={2} max={60} defaultValue={(editing && build?.max_colours) || 20} className={input} />
             </Field>
             <Field label="Fabric count">
-              <select name="fabric_count" defaultValue={14} className={input}>
+              <select name="fabric_count" defaultValue={editing && p ? p.info.fabric_count : 14} className={input}>
                 {FABRIC_COUNTS.map((c) => (
                   <option key={c} value={c}>
                     {c} count
@@ -192,7 +280,7 @@ export default function CrossStitchPage() {
               </select>
             </Field>
             <Field label="Strands">
-              <select name="strands" defaultValue={2} className={input}>
+              <select name="strands" defaultValue={editing && p ? p.info.strands : 2} className={input}>
                 {[1, 2, 3].map((n) => (
                   <option key={n} value={n}>
                     {n}
@@ -202,14 +290,14 @@ export default function CrossStitchPage() {
             </Field>
           </div>
           <Field label="Merge colours under" hint="stitches (0 = keep all)">
-            <input name="min_stitches" type="number" min={0} max={1000} defaultValue={0} className={input} />
+            <input name="min_stitches" type="number" min={0} max={1000} defaultValue={(editing && build?.min_stitches) || 0} className={input} />
           </Field>
           <button
             type="submit"
             disabled={busy}
             className="w-full rounded-md bg-ink px-5 py-2.5 text-sm text-paper disabled:opacity-60"
           >
-            {busy ? "Making chart…" : "Make chart"}
+            {busy ? (editing ? "Updating chart…" : "Making chart…") : editing ? "Update chart" : "Make chart"}
           </button>
           {error ? <p className="text-sm text-floss" role="alert">{error}</p> : null}
         </div>
@@ -226,7 +314,10 @@ export default function CrossStitchPage() {
           </div>
 
           <div className="rounded-xl border border-rule bg-paper p-6">
-            <h3 className="font-display text-lg">3. Download</h3>
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h3 className="font-display text-lg">3. Download</h3>
+              <p className="text-xs text-fern">✓ Saved automatically with its PDFs in Previous work</p>
+            </div>
             <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
               <label>
                 Page size{" "}
@@ -258,6 +349,9 @@ export default function CrossStitchPage() {
                 </a>
               ))}
             </div>
+            <a href={projectZipUrl(result.id)} className="mt-3 inline-block text-sm text-ink underline decoration-rule underline-offset-4 hover:text-floss">
+              Download all three PDFs as one zip
+            </a>
           </div>
 
           <div className="rounded-xl border border-rule bg-paper p-6">

@@ -7,6 +7,8 @@ from pathlib import Path
 
 _TMP = Path(tempfile.mkdtemp(prefix="threadelle-test-"))
 os.environ["THREADELLE_STORAGE_DIR"] = str(_TMP)
+os.environ["THREADELLE_BACKUP_DIR"] = str(_TMP / "backups")
+os.environ["THREADELLE_BACKUP_DELAY"] = "0"
 os.environ["THREADELLE_DATABASE_URL"] = f"sqlite:///{(_TMP / 'test.db').as_posix()}"
 
 import pytest  # noqa: E402

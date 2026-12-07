@@ -48,6 +48,36 @@ cd backend; .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8
 cd frontend; npm run dev
 ```
 
+## Previous work (saved charts)
+
+Every chart you make is saved automatically, together with its three PDFs (Colour, Black & white,
+Pattern Keeper). Open **Previous work** in the sidebar to:
+
+- search your charts by name or designer (newest first, 48 per page, "Show more" for the rest)
+- download any of the three PDFs, or all three as one zip
+- **Open** a chart to change its settings or picture (press *Update chart*; the PDFs are remade)
+- rename or delete a chart (deleted charts go to `storage\cross_stitch_trash\`, not erased)
+
+Each chart lives in its own folder: `storage\cross_stitch\<id>\` (chart data, original picture,
+thumbnail, and the PDFs in `exports\`).
+
+## Backup and restore
+
+- **Automatic backup:** a zip of all charts, `threadelle-projects-YYYY-MM-DD.zip`, is written to
+  `Documents\Threadelle Backups` when the app starts and shortly after every change. The newest
+  14 are kept. To use another folder (OneDrive, a USB drive), add to `.env`:
+
+  ```
+  THREADELLE_BACKUP_DIR=D:\My Backups\Threadelle
+  THREADELLE_BACKUP_KEEP=30
+  ```
+
+- **Download all charts:** Previous work → *Download all charts (zip)*. Keep this file somewhere safe.
+- **Back up now:** Previous work → *Back up now* writes today's zip immediately.
+- **Restore:** Previous work → *Restore from a backup zip…* and pick a backup zip (automatic or
+  downloaded). Only charts that are missing are added; charts you already have stay as they are.
+  On a new PC: install the app, start it, then restore the latest zip.
+
 ## Tests
 
 ```powershell
@@ -62,7 +92,7 @@ See [TESTING.md](TESTING.md) for details.
 backend/    FastAPI API, cross stitch engine and PDF export, SQLAlchemy models, Alembic migrations
 frontend/   Next.js + React + TypeScript + Tailwind interface
 scripts/    setup.ps1, dev.ps1, test.ps1
-storage/    local data (database, images, PDFs, logs). Git-ignored.
+storage/    local data (saved charts, PDFs, database, logs). Git-ignored.
 ```
 
 More: [ARCHITECTURE.md](ARCHITECTURE.md), [TASKS.md](TASKS.md), [CHANGELOG.md](CHANGELOG.md).

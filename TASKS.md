@@ -36,7 +36,7 @@ Not done yet (next steps, need approval):
 - [ ] Editing the chart by hand (change a cell / swap a thread)
 - [ ] Anchor and other thread brands
 - [ ] Licence page
-- [ ] Save charts in the database (saved charts)
+- [x] Saved charts (done as project folders, v0.4.0)
 - [ ] Frontend component and browser tests (Vitest / Playwright)
 
 ## Cross stitch only (done 2026-12-06)
@@ -47,6 +47,14 @@ Not done yet (next steps, need approval):
 - [x] New theme: Aida cloth background, navy text, floss red accent, cross stitch logo
 - [x] New home page with a "Make a new chart" button
 - [x] Crochet plans saved for the separate crochet app
+
+## Previous work and backups (done 2026-12-07, v0.4.0)
+
+- [x] Every chart saved automatically as a project folder with its three PDFs
+- [x] Previous work page: search, newest first, thumbnails, paging, PDF + zip downloads
+- [x] Open to re-edit (new settings or picture), rename, delete to trash
+- [x] Download all / restore from zip, automatic daily backup folder
+- [x] Tests (15 new) and README backup section
 
 ## Public website (planned, needs approval)
 

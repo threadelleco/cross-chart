@@ -31,6 +31,22 @@ class Settings(BaseSettings):
 
     cors_origins: str = Field(default="http://localhost:3000,http://127.0.0.1:3000", alias="THREADELLE_CORS_ORIGINS")
 
+    # Automatic daily backup of all saved projects. Outside the app folder by default, so the
+    # backups survive if the app folder is deleted. Point it at OneDrive or a USB drive if you like.
+    backup_dir: Path = Field(default=Path.home() / "Documents" / "Threadelle Backups", alias="THREADELLE_BACKUP_DIR")
+    backup_keep: int = Field(default=14, ge=1, le=365, alias="THREADELLE_BACKUP_KEEP")
+    auto_backup: bool = Field(default=True, alias="THREADELLE_AUTO_BACKUP")
+    # Changes made close together share one backup run, this many seconds after the first.
+    backup_delay_seconds: float = Field(default=30, ge=0, alias="THREADELLE_BACKUP_DELAY")
+
+    @field_validator("backup_dir", mode="before")
+    @classmethod
+    def _blank_backup_means_default(cls, v: object) -> object:
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return Path.home() / "Documents" / "Threadelle Backups"
+        path = Path(str(v))
+        return path if path.is_absolute() else PROJECT_ROOT / path
+
     @field_validator("storage_dir", mode="before")
     @classmethod
     def _blank_storage_means_default(cls, v: object) -> object:
