@@ -28,11 +28,12 @@ from typing import BinaryIO
 from app import __version__
 from app.core.config import get_settings
 from app.modules.cross_stitch.model import Pattern
-from app.projects import store
+from app.projects import publishing, store
 
 logger = logging.getLogger(__name__)
 
 MANIFEST = "threadelle-backup.json"
+SETTINGS_ENTRY = "settings.json"
 AUTO_PREFIX = "threadelle-projects-"
 _ENTRY = re.compile(
     r"^(?:.*/)?([0-9a-f]{32})/(pattern\.json|project\.json|source\.png|preview\.png|thumb\.png|exports/[^/\\]+\.pdf)$"
@@ -58,6 +59,8 @@ def write_zip(dest: Path) -> int:
             "app": "Threadelle Cross Stitch", "version": __version__,
             "made_at": store.now_iso(), "projects": len(dirs),
         }, indent=2))
+        if publishing.path().is_file():  # shop name and license text
+            zf.write(publishing.path(), SETTINGS_ENTRY, compress_type=zipfile.ZIP_DEFLATED)
         for d in dirs:
             for f in sorted(d.rglob("*")):
                 if not f.is_file() or f.name.startswith("."):
@@ -195,7 +198,16 @@ def import_zip(fileobj: BinaryIO) -> dict:
             finally:
                 if tmp.exists():
                     shutil.rmtree(tmp, ignore_errors=True)
+        # Shop settings come back only if this computer has none yet (never overwrite).
+        if SETTINGS_ENTRY in zf.namelist() and not publishing.path().is_file():
+            try:
+                data = json.loads(zf.read(SETTINGS_ENTRY))
+                if isinstance(data, dict):
+                    publishing.save({k: v for k, v in data.items() if isinstance(v, str)})
+            except (ValueError, OSError):
+                logger.warning("Backup settings.json is unreadable; kept the current settings")
         # Fill in anything the backup did not carry (old backups, hand-made zips).
+
         for pid in imported:
             d = base / pid
             store.load_meta(d)

@@ -8,7 +8,7 @@ from PIL import Image
 from pypdf import PdfReader
 
 from app.modules.cross_stitch.model import PatternInfo
-from app.modules.cross_stitch.pdf import export_pdf
+from app.modules.cross_stitch.pdf import ExportOptions, export_pdf
 from app.modules.cross_stitch.pdf.purity import colour_problems
 from app.modules.cross_stitch.pdf.render import COPYRIGHT_NOTICE, MARGIN
 from app.modules.cross_stitch.quantize import build_pattern
@@ -38,25 +38,35 @@ def _text(pdf: bytes) -> list[str]:
     return [p.get_text() for p in doc]
 
 
+def _first_chart(pages: list[str]) -> int:
+    return next(n for n, p in enumerate(pages) if "Chart page 1 of" in p)
+
+
 def test_colour_and_bw_page_structure(pdfs, big_pattern):
     for key in ("colour", "bw"):
         pages = _text(pdfs[key])
-        # cover + instructions + 3x3 chart pages + 1 legend page
-        assert len(pages) == 12, key
+        # cover + instructions + step-by-step guide + 3x3 chart pages + 1 legend page + terms of use
+        g = _first_chart(pages) - 2
+        assert g >= 1, key
+        assert len(pages) == 2 + g + 9 + 1 + 1, key
         assert "Counted cross stitch chart" in pages[0]
         assert "Materials and how to use this chart" in pages[1] and "Page map" in pages[1]
-        assert all("Chart page" in p for p in pages[2:11])
-        assert "Thread key" in pages[11]
-        assert "Page 12 of 12" in pages[11]
+        assert all("Step-by-step guide" in p for p in pages[2:2 + g])
+        assert all("Chart page" in p for p in pages[2 + g:11 + g])
+        legend = pages[11 + g]
+        assert "Thread key" in legend
         for e in big_pattern.palette:
-            assert e.thread.code in pages[11]
+            assert e.thread.code in legend
+        assert "Terms of use" in pages[-1]
+        assert f"Page {len(pages)} of {len(pages)}" in pages[-1]
 
 
 def test_chart_pages_overlap_by_three(pdfs):
     pages = _text(pdfs["colour"])
-    assert "columns 1-55" in pages[2]
-    assert "columns 53-107" in pages[3]
-    assert "rows 74-149" in pages[5]
+    f = _first_chart(pages)
+    assert "columns 1-55" in pages[f]
+    assert "columns 53-107" in pages[f + 1]
+    assert "rows 74-149" in pages[f + 3]
 
 
 def test_bw_is_really_black_and_white(pdfs):
@@ -75,7 +85,8 @@ def test_bw_render_has_no_coloured_pixels(pdfs):
 
 def test_pattern_keeper_one_chart_page_with_text_symbols(pdfs, big_pattern):
     doc = pymupdf.open(stream=pdfs["pk"], filetype="pdf")
-    assert doc.page_count == 2
+    assert doc.page_count == 3  # chart, thread key, terms of use
+    assert "Terms of use" in doc[2].get_text()
     w, h = doc[0].rect.width, doc[0].rect.height
     assert w > 139 * 10 and h > 200 * 10
     chart_text = doc[0].get_text()
@@ -108,7 +119,8 @@ def test_letter_size_and_no_overlap_option(big_pattern):
 
 def test_small_pattern_single_chart_page():
     p = build_pattern(three_band_image(), width=30, max_colours=4)
-    pages = _text(export_pdf(p, "colour"))
+    plain = ExportOptions(guide=False, license=False)
+    pages = _text(export_pdf(p, "colour", options=plain))
     assert len(pages) == 4  # cover, instructions, one chart page, legend
 
 

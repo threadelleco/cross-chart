@@ -61,6 +61,41 @@ Pattern Keeper). Open **Previous work** in the sidebar to:
 Each chart lives in its own folder: `storage\cross_stitch\<id>\` (chart data, original picture,
 thumbnail, and the PDFs in `exports\`).
 
+## What is inside every PDF
+
+The Colour and Black & white editions have, in order:
+
+1. **Cover** with the preview, sizes and fabric.
+2. **Materials and how to use this chart**, with the page map.
+3. **Step-by-step guide**, written automatically from the chart: skill level (from the number of
+   colours, stitches and single "confetti" stitches), finished size on every fabric count,
+   materials (fabric cut size, DMC numbers, skeins, needle, hoop), reading the chart, numbered
+   stitching steps (including where the centre is), finishing touches, care, and a
+   "Let's connect" note.
+4. The **chart pages** and the **thread key**.
+5. **Terms of use** (license) page: pattern, designer, shop, copyright, and your license text.
+
+The Pattern Keeper edition has the chart, the thread key and the terms of use page. Every page of
+every edition keeps the "Copyright ©2026 QuietCrossStitch" footer.
+
+**Shop & license** (sidebar) holds the shop name, the license text, the "Let's connect" text and
+the sample watermark text, for all charts. Write `{shop}` where the shop name should go. Saving
+remakes the PDFs of every saved chart. The settings are in `storage\settings.json` and in backups.
+
+### Before you download: the checklist
+
+Under *3. Download* on a chart there is a short checklist: title, shop name, license page on/off,
+watermark choice, copyright footer, step-by-step guide on/off, and colours checked. Tick every
+item and press **Confirm checklist**, or press **Skip for now**; the download buttons appear
+after that. The checklist is saved with the chart (Previous work shows "Checklist confirmed",
+"skipped" or "not done"). Rebuilding the chart asks you to check the colours again.
+
+### Free sample PDFs (watermark)
+
+The watermark is **off** by default. Switch it on in the checklist to make sample PDFs: every
+page then gets a light diagonal "FREE SAMPLE · <shop name>" text and the files are named
+`..._SAMPLE.pdf`. Switch it off again to get the full, clean PDFs for selling.
+
 ## Backup and restore
 
 - **Automatic backup:** a zip of all charts, `threadelle-projects-YYYY-MM-DD.zip`, is written to

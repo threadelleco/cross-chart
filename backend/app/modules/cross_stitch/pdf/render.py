@@ -7,6 +7,7 @@ few small drawing switches, never a separate pipeline.
 from __future__ import annotations
 
 import io
+import math
 from dataclasses import dataclass
 
 from reportlab.lib.pagesizes import A4, LETTER
@@ -23,6 +24,7 @@ from app.modules.cross_stitch.pdf.purity import colour_problems
 from app.modules.cross_stitch.quantize import render_preview
 from app.modules.cross_stitch.threads import relative_luminance
 from app.modules.cross_stitch.validate import require_valid
+from app.projects import publishing
 
 PAGE_SIZES = {"A4": A4, "LETTER": LETTER}
 MARGIN = 30.0
@@ -52,6 +54,24 @@ PROFILES = {
     "bw": Profile("bw", "Black & white", False, False, True, "BW"),
     "pk": Profile("pk", "Pattern Keeper", False, True, False, "PK"),
 }
+
+
+@dataclass(frozen=True)
+class ExportOptions:
+    """Extra pages and marks for a selling-ready PDF. Text is used exactly as given
+    (``{shop}`` is filled in by the caller, see app/projects/publishing.py)."""
+
+    shop_name: str = publishing.DEFAULT_SHOP
+    guide: bool = True          # step-by-step "how to use this pattern" page(s), Colour/BW only
+    license: bool = True        # terms of use page at the end, every edition
+    license_text: str = publishing.fill(publishing.DEFAULT_LICENSE, publishing.DEFAULT_SHOP)
+    connect_text: str = publishing.fill(publishing.DEFAULT_CONNECT, publishing.DEFAULT_SHOP)
+    watermark: str = ""         # e.g. "FREE SAMPLE · Shop"; empty = no watermark
+
+
+WATERMARK_GREY = 0.35
+WATERMARK_ALPHA = 0.16
+WATERMARK_ANGLE = 35.0
 
 
 class ExportError(RuntimeError):
@@ -90,12 +110,13 @@ class _Doc:
     total_pages: int = 0
     page_no: int = 0
     dominant_grey: int | None = None  # BW: palette index drawn in grey to lighten the chart
+    options: ExportOptions = ExportOptions()
 
 
 # --------------------------------------------------------------------------- page chrome
 
 
-def _footer(c: Canvas, d: _Doc, page_w: float) -> None:
+def _footer(c: Canvas, d: _Doc, page_w: float, page_h: float | None = None) -> None:
     i = d.pattern.info
     c.setFillGray(0.35)
     c.setFont(SANS, 7.5)
@@ -106,6 +127,45 @@ def _footer(c: Canvas, d: _Doc, page_w: float) -> None:
     c.setFont(SANS, COPYRIGHT_SIZE)
     c.drawCentredString(page_w / 2, COPYRIGHT_Y, COPYRIGHT_NOTICE)
     c.setFillGray(0)
+    if d.options.watermark:
+        _watermark(c, d.options.watermark, page_w, d.page_h if page_h is None else page_h)
+
+
+def _watermark(c: Canvas, text: str, page_w: float, page_h: float) -> None:
+    """Light diagonal text repeated over the whole page, drawn on top of everything so it
+    cannot be hidden by the chart. Kept clear of the footer lines."""
+    angle = math.radians(WATERMARK_ANGLE)
+    per_pt = stringWidth(text, SANS_BOLD, 1)  # text width at size 1
+    fit = (page_w - 2 * MARGIN - 10) / (per_pt * math.cos(angle) + math.sin(angle))  # one copy fits across
+    size = max(8.0, min(max(22.0, min(page_w, page_h) / 16), fit))
+    tw = per_pt * size
+    half_h = (tw * math.sin(angle) + size * math.cos(angle)) / 2
+    half_w = (tw * math.cos(angle) + size * math.sin(angle)) / 2
+    step_x, step_y = max(tw * math.cos(angle) + size * 2, half_w * 2 + size), size * 5
+    c.saveState()
+    c.setFillGray(WATERMARK_GREY)
+    c.setFillAlpha(WATERMARK_ALPHA)
+    c.setFont(SANS_BOLD, size)
+    row = 0
+    y = page_h - MARGIN - half_h
+    while y - half_h > MARGIN + 12:
+        x = MARGIN + half_w + (step_x / 2 if row % 2 else 0)
+        while x + half_w < page_w - MARGIN + 1:
+            c.saveState()
+            c.translate(x, y)
+            c.rotate(WATERMARK_ANGLE)
+            c.drawCentredString(0, -size / 3, text)
+            c.restoreState()
+            x += step_x
+        if row % 2 and x == MARGIN + half_w + step_x / 2:  # odd row too narrow: centre one copy
+            c.saveState()
+            c.translate(page_w / 2, y)
+            c.rotate(WATERMARK_ANGLE)
+            c.drawCentredString(0, -size / 3, text)
+            c.restoreState()
+        y -= step_y
+        row += 1
+    c.restoreState()
 
 
 def _new_page(c: Canvas, d: _Doc, size: tuple[float, float] | None = None) -> None:
@@ -412,6 +472,183 @@ def _bullet(c: Canvas, y: float, text: str, width: float) -> float:
     return _text_block(c, MARGIN + 16, y, text, width - 16, size=9.5, leading=12.5) - 4
 
 
+# --------------------------------------------------------------------------- flowing text pages
+# Guide and license pages are lists of blocks, split over as many pages as they need before
+# anything is drawn (so "Page X of Y" is right):
+#   ("h", heading)  ("p", paragraph)  ("b", bullet)  ("n", "3.", step)  ("kv", label, value)
+
+FLOW_SIZE = 9.5
+FLOW_LEAD = 12.5
+FLOW_INDENT = 18.0
+KV_LABEL_W = 150.0
+Block = tuple[str, ...]
+
+
+def _block_height(b: Block, width: float) -> float:
+    kind = b[0]
+    if kind == "h":
+        return 24.0
+    if kind == "p":
+        return len(simpleSplit(b[1], SANS, FLOW_SIZE, width)) * FLOW_LEAD + 5
+    if kind in ("b", "n"):
+        return len(simpleSplit(b[-1], SANS, FLOW_SIZE, width - FLOW_INDENT)) * FLOW_LEAD + 4
+    if kind == "kv":
+        return max(1, len(simpleSplit(b[2], SANS, FLOW_SIZE, width - KV_LABEL_W))) * FLOW_LEAD + 3
+    raise ValueError(f"Unknown block {kind}")
+
+
+def _flow_top(page_h: float) -> float:
+    return page_h - MARGIN - 42
+
+
+def _paginate(blocks: list[Block], width: float, page_h: float) -> list[list[Block]]:
+    room = _flow_top(page_h) - (MARGIN + 14)
+    pages: list[list[Block]] = [[]]
+    used = 0.0
+    for k, b in enumerate(blocks):
+        h = _block_height(b, width)
+        need = h + (_block_height(blocks[k + 1], width) if b[0] == "h" and k + 1 < len(blocks) else 0)
+        if pages[-1] and used + need > room:  # a heading always stays with what follows it
+            pages.append([])
+            used = 0.0
+        pages[-1].append(b)
+        used += h
+    return pages
+
+
+def _draw_blocks(c: Canvas, d: _Doc, blocks: list[Block]) -> None:
+    width = d.page_w - 2 * MARGIN
+    y = _flow_top(d.page_h)
+    for b in blocks:
+        kind = b[0]
+        if kind == "h":
+            y -= 6
+            c.setFont(SANS_BOLD, 11.5)
+            c.drawString(MARGIN, y, b[1])
+            y -= 18
+        elif kind == "p":
+            y = _text_block(c, MARGIN, y, b[1], width, size=FLOW_SIZE, leading=FLOW_LEAD) - 5
+        elif kind == "b":
+            c.setFont(SANS, FLOW_SIZE)
+            c.drawString(MARGIN + 5, y, "•")
+            y = _text_block(c, MARGIN + FLOW_INDENT, y, b[1], width - FLOW_INDENT,
+                            size=FLOW_SIZE, leading=FLOW_LEAD) - 4
+        elif kind == "n":
+            c.setFont(SANS_BOLD, FLOW_SIZE)
+            c.drawRightString(MARGIN + FLOW_INDENT - 5, y, b[1])
+            y = _text_block(c, MARGIN + FLOW_INDENT, y, b[2], width - FLOW_INDENT,
+                            size=FLOW_SIZE, leading=FLOW_LEAD) - 4
+        elif kind == "kv":
+            c.setFont(SANS_BOLD, FLOW_SIZE)
+            c.drawString(MARGIN, y, b[1])
+            y = _text_block(c, MARGIN + KV_LABEL_W, y, b[2], width - KV_LABEL_W,
+                            size=FLOW_SIZE, leading=FLOW_LEAD) - 3
+
+
+def _centre_page(pages: list[ChartPage], cc: int, cr: int) -> ChartPage:
+    return next(pg for pg in pages if pg.cols[0] <= cc <= pg.cols[1] and pg.rows[0] <= cr <= pg.rows[1])
+
+
+def guide_blocks(d: _Doc, pages: list[ChartPage], first_chart_pdf_page: int, legend_pdf_page: int) -> list[Block]:
+    """The step-by-step "how to use this pattern" text, written from the chart itself."""
+    p, i, o = d.pattern, d.pattern.info, d.options
+    level, why = calc.skill_level(p)
+    size = calc.finished_size(p.width, p.height, i.fabric_count)
+    cut = calc.fabric_cut_size(p.width, p.height, i.fabric_count, i.margin_in)
+    cc, cr = p.centre
+    centre_pg = _centre_page(pages, cc, cr)
+    total_skeins = sum(calc.skeins_needed(e.count, i.fabric_count, i.strands) for e in p.palette)
+    codes = ", ".join(e.thread.code for e in p.palette)
+    other_counts = "; ".join(f"{n} count: {calc.finished_size(p.width, p.height, n).text()}"
+                             for n in calc.FABRIC_COUNTS if n != i.fabric_count)
+    blocks: list[Block] = [
+        ("h", "About this pattern"),
+        ("kv", "Skill level", f"{level} ({why})"),
+        ("kv", "Design size", f"{p.width} × {p.height} stitches, {p.stitched_cells:,} full cross stitches"),
+        ("kv", "Finished size", f"{size.text()} on {i.fabric_count} count fabric"),
+        ("kv", "On other fabrics", other_counts),
+        ("kv", "Stitches used", "Full cross stitch only (no backstitch, fractional stitches or beads)"),
+        ("h", "Materials"),
+        ("b", f"Fabric: {i.fabric_count} count {i.fabric_colour}, cut to {cut.text()} "
+              f"(the design plus {i.margin_in:g} in spare on every side for framing)."),
+        ("b", f"Thread: {len(p.palette)} colours of DMC six-strand embroidery floss, about {total_skeins} skeins in "
+              f"total. DMC numbers: {codes}. Amounts for each colour are in the thread key on page "
+              f"{legend_pdf_page}."),
+        ("b", f"Needle: {calc.needle_for(i.fabric_count).lower()}, with a blunt tip that slips between the "
+              "fabric threads."),
+        ("b", "Embroidery hoop or frame, small sharp scissors, and a pencil or highlighter to mark the chart."),
+        ("b", "Optional: a thread organiser or card with holes, to keep each colour with its symbol."),
+        ("h", "Reading the chart"),
+        ("b", "Each square on the chart is one full cross stitch. The symbol tells you which thread to use; "
+              "find the symbol in the thread key." + (" In this edition the square is also filled with the "
+                                                       "thread colour." if d.profile.colour else "")),
+        ("b", f"Chart pages start on page {first_chart_pdf_page}. Bold lines are drawn every 10 squares and "
+              "numbered on all four sides, so you can count your place quickly."),
+        ("b", "Blank squares are not stitched; the fabric shows through."),
+        ("h", "Step by step"),
+        ("n", "1.", "Prepare the fabric. Cut it to size, then stop the edges fraying with masking tape, a zigzag "
+                    "machine stitch or a simple overcast stitch by hand."),
+        ("n", "2.", "Find the centre. Fold the fabric in half and in half again and mark the centre with a pin "
+                    f"or a line of tacking thread. On the chart, the triangles point to the centre: column {cc}, "
+                    f"row {cr}, on chart page {centre_pg.number} (PDF page "
+                    f"{first_chart_pdf_page + centre_pg.number - 1})."),
+        ("n", "3.", "Put the fabric in the hoop so it is firm like a drum but not stretched out of shape."),
+        ("n", "4.", f"Prepare the thread. Cut a length of about 45 cm (18 in), pull out single strands and put "
+                    f"{i.strands} back together. Label each colour with its symbol before you begin."),
+        ("n", "5.", "Start without a knot. Leave a tail of about 3 cm at the back and hold it there so your first "
+                    "few stitches cover it" + (", or use a loop start: fold one strand in half, stitch the first "
+                                               "half cross and pass the needle through the loop at the back."
+                                               if i.strands == 2 else ".")),
+        ("n", "6.", "Make each cross in two halves: from bottom left to top right, then from bottom right to top "
+                    "left. Keep every top stitch lying the same way so the finished piece looks smooth. For a "
+                    "row of one colour, stitch all the first halves along the row, then come back to cross them."),
+        ("n", "7.", "Start at the centre and work outwards, one colour at a time in each area. Do not carry the "
+                    "thread more than 2 or 3 squares across the back, or it may show through; finish and start "
+                    "again instead."),
+        ("n", "8.", "Finish each thread by passing it under 4 or 5 stitches on the back, then trim it close. "
+                    "Do not use knots; they make bumps under the fabric."),
+        ("n", "9.", "Mark finished areas on a printed copy of the chart with a pencil or highlighter, so you always "
+                    "know where you are."
+                    + (" Rows or columns repeated on neighbouring pages (before the dashed line) are stitched "
+                       "only once." if any(pg.overlap_left or pg.overlap_top for pg in pages) else "")),
+        ("h", "Finishing touches"),
+        ("b", "Check the stitching against the chart for any missed squares before you take it out of the hoop."),
+        ("b", "If needed, wash the piece by hand in cool water with a little mild soap, rinse well and roll it in "
+              "a clean towel to remove the water. Do not wring it."),
+        ("b", "Press it face down on a thick, soft towel with a warm iron, so the stitches stay raised."),
+        ("b", "Frame it, mount it in a hoop or make it into a cushion, card or bag, keeping the spare fabric "
+              "around the design for mounting."),
+        ("h", "Care"),
+        ("b", "Hand wash in cool water with mild soap. No bleach, no tumble drying."),
+        ("b", "Dry flat away from direct sunlight, and iron on the reverse side over a towel."),
+        ("b", "Keep framed pieces out of strong sunlight so the colours stay bright."),
+    ]
+    if o.connect_text:
+        blocks += [("h", "Let's connect"), ("p", o.connect_text)]
+    return blocks
+
+
+def license_blocks(d: _Doc) -> list[Block]:
+    p, i, o = d.pattern, d.pattern.info, d.options
+    blocks: list[Block] = [
+        ("kv", "Pattern", p.info.title),
+        ("kv", "Designer", i.designer or o.shop_name),
+        ("kv", "Shop", o.shop_name),
+        # (label differs from the footer so the footer text stays unique on the page)
+        ("kv", "Copyright notice", COPYRIGHT_NOTICE.removeprefix("Copyright ").strip() + ". All rights reserved."),
+        ("h", "License"),
+    ]
+    for line in o.license_text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if line[0] in "•-*":
+            blocks.append(("b", line.lstrip("•-* ").strip()))
+        else:
+            blocks.append(("p", line))
+    return blocks
+
+
 # --------------------------------------------------------------------------- legend
 
 
@@ -503,7 +740,7 @@ def chart_geometry(page_w: float, page_h: float, cs: float) -> tuple[int, int]:
 
 
 def export_pdf(pattern: Pattern, profile_key: str, page_size: str = "A4", overlap: int = 3,
-               cell_size: float = 9.0) -> bytes:
+               cell_size: float = 9.0, options: ExportOptions | None = None) -> bytes:
     if profile_key not in PROFILES:
         raise ValueError(f"Unknown profile {profile_key}")
     if page_size.upper() not in PAGE_SIZES:
@@ -523,7 +760,7 @@ def export_pdf(pattern: Pattern, profile_key: str, page_size: str = "A4", overla
         pages = plan_pages(pattern.width, pattern.height, cpp, rpp, overlap)
     require_valid(pattern, pages=pages, glyphs=symbol_glyphs())
 
-    d = _Doc(pattern, profile, page_w, page_h)
+    d = _Doc(pattern, profile, page_w, page_h, options=options or ExportOptions())
     if not profile.colour and pattern.palette and pattern.palette[0].count / max(1, pattern.stitched_cells) >= 0.25:
         d.dominant_grey = 0
     if profile.single_chart_page:
@@ -542,10 +779,24 @@ def export_pdf(pattern: Pattern, profile_key: str, page_size: str = "A4", overla
         rpp_legend = _legend_rows_per_page(page_h)
         legend_chunks = [list(range(k, min(k + rpp_legend, len(pattern.palette))))
                          for k in range(0, len(pattern.palette), rpp_legend)]
-        front = 2 if profile.front_matter else 0
-        d.total_pages = front + len(pages) + len(legend_chunks)
-        first_chart = front + 1
-        legend_page = front + len(pages) + 1
+        text_w = page_w - 2 * MARGIN
+        guide_on = profile.front_matter and d.options.guide
+        # The guide quotes page numbers that depend on how many guide pages there are:
+        # lay it out again until the count settles (once or twice in practice).
+        guide_pages: list[list[Block]] = []
+        for _ in range(5):
+            front = (2 + len(guide_pages)) if profile.front_matter else 0
+            first_chart = front + 1
+            legend_page = front + len(pages) + 1
+            if not guide_on:
+                break
+            laid = _paginate(guide_blocks(d, pages, first_chart, legend_page), text_w, page_h)
+            settled = len(laid) == len(guide_pages)
+            guide_pages = laid
+            if settled:
+                break
+        license_pages = _paginate(license_blocks(d), text_w, page_h) if d.options.license else []
+        d.total_pages = front + len(pages) + len(legend_chunks) + len(license_pages)
         if profile.front_matter:
             _new_page(c, d)
             _cover(c, d)
@@ -553,6 +804,11 @@ def export_pdf(pattern: Pattern, profile_key: str, page_size: str = "A4", overla
             _new_page(c, d)
             _instructions(c, d, pages, overlap, first_chart, legend_page)
             _footer(c, d, page_w)
+            for k, blocks in enumerate(guide_pages):
+                _new_page(c, d)
+                _heading(c, d, "Step-by-step guide" + (" (continued)" if k else ""))
+                _draw_blocks(c, d, blocks)
+                _footer(c, d, page_w)
         n_col_pages = max(pg.page_col for pg in pages)
         n_row_pages = max(pg.page_row for pg in pages)
         for pg in pages:
@@ -563,6 +819,7 @@ def export_pdf(pattern: Pattern, profile_key: str, page_size: str = "A4", overla
             _new_page(c, d)
             _legend(c, d, chunk, first=k == 0, full=True)
             _footer(c, d, page_w)
+        _license_pages(c, d, license_pages)
     c.showPage()
     c.save()
     data = buf.getvalue()
@@ -572,6 +829,14 @@ def export_pdf(pattern: Pattern, profile_key: str, page_size: str = "A4", overla
         if problems:
             raise ExportError("Black & white export contains colour: " + "; ".join(problems[:5]))
     return data
+
+
+def _license_pages(c: Canvas, d: _Doc, pages: list[list[Block]]) -> None:
+    for k, blocks in enumerate(pages):
+        _new_page(c, d, (d.page_w, d.page_h))
+        _heading(c, d, "Terms of use" + (" (continued)" if k else ""))
+        _draw_blocks(c, d, blocks)
+        _footer(c, d, d.page_w)
 
 
 def _chart_page(c: Canvas, d: _Doc, pg: ChartPage, pages: list[ChartPage], cs: float,
@@ -611,7 +876,9 @@ def _export_pk(c: Canvas, d: _Doc, pg: ChartPage, cs: float) -> None:
     W, H = max(chart_w, 420.0), max(chart_h, 420.0)
     per = _legend_rows_per_page(A4[1])
     chunks = [list(range(k, min(k + per, len(p.palette)))) for k in range(0, len(p.palette), per)]
-    d.total_pages = 1 + len(chunks)
+    a4_w = A4[0]
+    license_pages = _paginate(license_blocks(d), a4_w - 2 * MARGIN, A4[1]) if d.options.license else []
+    d.total_pages = 1 + len(chunks) + len(license_pages)
     _new_page(c, d, (W, H))
     c.setFont(SANS_BOLD, 12)
     c.drawString(MARGIN, H - MARGIN - 10, p.info.title[:80])
@@ -621,10 +888,12 @@ def _export_pk(c: Canvas, d: _Doc, pg: ChartPage, cs: float) -> None:
     x0 = (W - p.width * cs) / 2
     ytop = H - MARGIN - HEADER - GUTTER + 6
     draw_chart(c, d, pg.cols, pg.rows, x0, ytop, cs)
-    _footer(c, d, W)
+    _footer(c, d, W, H)
     # thread key on A4 portrait pages, same symbol font as the chart
     for k, chunk in enumerate(chunks):
         _new_page(c, d, A4)
         d.page_w, d.page_h = A4
         _legend(c, d, chunk, first=k == 0, full=True)
         _footer(c, d, A4[0])
+    d.page_w, d.page_h = A4
+    _license_pages(c, d, license_pages)

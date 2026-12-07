@@ -15,6 +15,7 @@ from app import __version__
 from app.api.cross_stitch import router as cross_stitch_router
 from app.api.projects import router as projects_router
 from app.api.routes import router
+from app.api.settings import router as settings_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.projects.backup import auto_backup
@@ -42,6 +43,7 @@ app.add_middleware(
 app.include_router(router)
 app.include_router(cross_stitch_router)
 app.include_router(projects_router)
+app.include_router(settings_router)
 
 
 @app.exception_handler(Exception)

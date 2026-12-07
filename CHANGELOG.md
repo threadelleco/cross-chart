@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-07 - Selling-ready PDFs
+
+### Added
+- **Step-by-step guide** page(s) in the Colour and Black & white PDFs, written from the chart:
+  skill level, finished size on every fabric count, materials, reading the chart, numbered
+  stitching steps, finishing touches, care, "Let's connect".
+- **Terms of use** (license) page at the end of every edition: personal use only, no copying,
+  sharing or reselling; finished items may be sold with credit to the shop.
+- **Shop & license** settings page (`/settings`, `GET/PUT /api/settings/publishing`): shop name,
+  license text, "Let's connect" text, watermark text (`{shop}` is filled in). Saved in
+  `storage/settings.json`, included in backups; saving remakes every saved chart's PDFs.
+- Optional **sample watermark** per chart (off by default): light diagonal text on every page,
+  files named `*_SAMPLE.pdf`.
+- **Pre-export checklist** per chart, saved in `project.json`: confirm (all items ticked) or skip
+  to unlock downloads. Per-chart switches for guide, license page and watermark
+  (`PATCH /api/projects/{id}` with `export` / `checklist`).
+- `calc.skill_level` and `calc.confetti_share`; 15 new backend tests.
+
 ## [0.4.0] - 2026-12-07 - Previous work and backups
 
 ### Added

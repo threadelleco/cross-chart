@@ -93,10 +93,23 @@ def get_project(project_id: str) -> dict:
     return response(project_id, store.load_pattern(_dir(project_id)))
 
 
+class ExportChoices(BaseModel):
+    guide: bool | None = None       # step-by-step guide page(s)
+    license: bool | None = None     # terms of use page
+    watermark: bool | None = None   # "FREE SAMPLE" watermark on every page
+
+
+class ChecklistUpdate(BaseModel):
+    items: dict[str, bool] | None = None
+    status: str | None = Field(default=None, pattern="^(open|confirmed|skipped)$")
+
+
 class ProjectUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     page_size: str | None = Field(default=None, pattern="^(A4|LETTER)$")
     overlap: int | None = Field(default=None, ge=0, le=5)
+    export: ExportChoices | None = None
+    checklist: ChecklistUpdate | None = None
 
 
 @router.patch("/{project_id}")
@@ -104,9 +117,24 @@ def update_project(project_id: str, body: ProjectUpdate, tasks: BackgroundTasks)
     _dir(project_id)
     if body.name is not None and not body.name.strip():
         raise HTTPException(422, "The name cannot be empty")
-    meta = store.update(project_id, name=body.name, page_size=body.page_size, overlap=body.overlap)
-    after_change(tasks, project_id)
+    before = store.load_meta(_dir(project_id)).get("revision")
+    if body.checklist is not None:  # first, so a refused checklist changes nothing else
+        unknown = set(body.checklist.items or {}) - set(store.CHECKLIST_ITEMS)
+        if unknown:
+            raise HTTPException(422, f"Unknown checklist items: {', '.join(sorted(unknown))}")
+        try:
+            store.set_checklist(project_id, body.checklist.items, body.checklist.status)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+    meta = store.update(project_id, name=body.name, page_size=body.page_size, overlap=body.overlap,
+                        export=body.export.model_dump() if body.export else None)
+
+    if meta.get("revision") != before:
+        after_change(tasks, project_id)
+    else:
+        after_change(tasks)  # only the checklist changed: refresh the backup, the PDFs are still right
     return store.public_meta(project_id, meta)
+
 
 
 @router.post("/{project_id}/rebuild")

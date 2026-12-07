@@ -33,8 +33,9 @@ from PIL import Image
 
 from app.core.config import get_settings
 from app.modules.cross_stitch.model import Pattern
-from app.modules.cross_stitch.pdf import PROFILES, export_pdf
+from app.modules.cross_stitch.pdf import PROFILES, ExportOptions, export_pdf
 from app.modules.cross_stitch.quantize import render_preview
+from app.projects import publishing
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,11 @@ ID_RE = re.compile(r"^[0-9a-f]{32}$")
 META_VERSION = 1
 THUMB_PX = 240
 DEFAULT_PDF = {"page_size": "A4", "overlap": 3}
+# Extra PDF pages and marks, per project. Watermark is for free sample / preview PDFs only.
+DEFAULT_EXPORT = {"guide": True, "license": True, "watermark": False}
+# Pre-export checklist: each item must be ticked before "confirmed", or the whole list skipped.
+CHECKLIST_ITEMS = ("title", "shop", "license", "watermark", "copyright", "guide", "colours")
+CHECKLIST_STATUSES = ("open", "confirmed", "skipped")
 
 _locks: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
 
@@ -203,12 +209,81 @@ def replace_pattern(project_id: str, pattern: Pattern, build: dict, source: Imag
         write_pictures(d, pattern)
         _clear_exports(d)
         meta.update(_summary(pattern), build=build, updated_at=now_iso(), revision=meta.get("revision", 1) + 1)
+        # A new chart means its colours (and so the PDFs) must be checked again.
+        cl = checklist_of(meta)
+        cl["items"]["colours"] = False
+        if cl["status"] == "confirmed":
+            cl["status"] = "open"
+        cl["updated_at"] = now_iso()
+        meta["checklist"] = cl
         save_meta(d, meta)
     return meta
 
 
+def export_of(meta: dict) -> dict:
+    return {**DEFAULT_EXPORT, **{k: bool(v) for k, v in meta.get("export", {}).items() if k in DEFAULT_EXPORT}}
+
+
+def checklist_of(meta: dict) -> dict:
+    raw = meta.get("checklist") or {}
+    items = raw.get("items") or {}
+    status = raw.get("status") if raw.get("status") in CHECKLIST_STATUSES else "open"
+    return {"items": {k: bool(items.get(k, False)) for k in CHECKLIST_ITEMS}, "status": status,
+            "updated_at": raw.get("updated_at")}
+
+
+def set_checklist(project_id: str, items: dict | None = None, status: str | None = None) -> dict:
+    """Saves ticks and/or the checklist result. "confirmed" needs every item ticked."""
+    d = project_dir(project_id)
+    with _locks[project_id]:
+        meta = load_meta(d)
+        cl = checklist_of(meta)
+        for k, v in (items or {}).items():
+            if k in CHECKLIST_ITEMS:
+                cl["items"][k] = bool(v)
+        if status is not None:
+            if status not in CHECKLIST_STATUSES:
+                raise ValueError(f"Unknown checklist status {status}")
+            if status == "confirmed" and not all(cl["items"].values()):
+                missing = ", ".join(k for k, v in cl["items"].items() if not v)
+                raise ValueError(f"Tick every checklist item first (missing: {missing}), or skip the checklist")
+            cl["status"] = status
+        elif cl["status"] == "confirmed" and not all(cl["items"].values()):
+            cl["status"] = "open"  # unticking an item reopens the list
+        cl["updated_at"] = now_iso()
+        meta["checklist"] = cl
+        save_meta(d, meta)
+    return meta
+
+
+def _bump(d: Path, meta: dict) -> None:
+    _clear_exports(d)
+    meta.update(updated_at=now_iso(), revision=meta.get("revision", 1) + 1)
+    save_meta(d, meta)
+
+
+def invalidate_all() -> list[str]:
+    """Shop settings changed: every saved PDF is out of date. Returns the project ids."""
+    ids = []
+    base = root()
+    if base.is_dir():
+        for d in base.iterdir():
+            if not (ID_RE.match(d.name) and (d / "pattern.json").is_file()):
+                continue
+            with _locks[d.name]:
+                try:
+                    meta = load_meta(d)
+                    _clear_exports(d)
+                    meta["revision"] = meta.get("revision", 1) + 1  # not a user edit: keep updated_at
+                    save_meta(d, meta)
+                    ids.append(d.name)
+                except (OSError, ValueError):
+                    logger.exception("Could not mark PDFs out of date in %s", d)
+    return ids
+
+
 def update(project_id: str, name: str | None = None, page_size: str | None = None,
-           overlap: int | None = None) -> dict:
+           overlap: int | None = None, export: dict | None = None) -> dict:
     """Rename and/or change PDF page settings. Saved PDFs are rebuilt afterwards."""
     d = project_dir(project_id)
     with _locks[project_id]:
@@ -227,11 +302,15 @@ def update(project_id: str, name: str | None = None, page_size: str | None = Non
         if overlap is not None and overlap != pdf["overlap"]:
             pdf["overlap"] = overlap
             changed = True
+        ex = export_of(meta)
+        for k, v in (export or {}).items():
+            if k in DEFAULT_EXPORT and v is not None and bool(v) != ex[k]:
+                ex[k] = bool(v)
+                changed = True
         if changed:
             meta["pdf"] = pdf
-            _clear_exports(d)
-            meta.update(updated_at=now_iso(), revision=meta.get("revision", 1) + 1)
-            save_meta(d, meta)
+            meta["export"] = ex
+            _bump(d, meta)
     return meta
 
 
@@ -287,15 +366,33 @@ def public_meta(project_id: str, meta: dict, d: Path | None = None) -> dict:
         "updated_at": meta.get("updated_at"),
         "build": meta.get("build", {}),
         "pdf": pdf,
-        "pdfs_ready": {k: (d / "exports" / pdf_name(name, k)).is_file() for k in PROFILES},
+        "export": export_of(meta),
+        "checklist": checklist_of(meta),
+        "pdfs_ready": {k: (d / "exports" / pdf_name(name, k, export_of(meta)["watermark"])).is_file()
+                       for k in PROFILES},
     }
 
 
 # ------------------------------------------------------------------ PDFs
 
 
-def pdf_name(title: str, profile: str) -> str:
-    return f"{slug(title)}_{PROFILES[profile].file_suffix}.pdf"
+def pdf_name(title: str, profile: str, sample: bool = False) -> str:
+    return f"{slug(title)}_{PROFILES[profile].file_suffix}{'_SAMPLE' if sample else ''}.pdf"
+
+
+def export_options(meta: dict) -> ExportOptions:
+    """Shop settings + this project's export choices, as the PDF maker wants them."""
+    s = publishing.load()
+    ex = export_of(meta)
+    shop = s["shop_name"]
+    return ExportOptions(
+        shop_name=shop,
+        guide=ex["guide"],
+        license=ex["license"],
+        license_text=publishing.fill(s["license_text"], shop),
+        connect_text=publishing.fill(s["connect_text"], shop),
+        watermark=publishing.fill(s["watermark_text"], shop) if ex["watermark"] else "",
+    )
 
 
 def get_pdf(project_id: str, profile: str) -> tuple[str, bytes]:
@@ -303,12 +400,12 @@ def get_pdf(project_id: str, profile: str) -> tuple[str, bytes]:
     d = project_dir(project_id)
     meta = load_meta(d)
     p = load_pattern(d)
-    name = pdf_name(p.info.title, profile)
+    name = pdf_name(p.info.title, profile, export_of(meta)["watermark"])
     path = d / "exports" / name
     if path.is_file():
         return name, path.read_bytes()
     pdf = {**DEFAULT_PDF, **meta.get("pdf", {})}
-    data = export_pdf(p, profile, page_size=pdf["page_size"], overlap=pdf["overlap"])
+    data = export_pdf(p, profile, page_size=pdf["page_size"], overlap=pdf["overlap"], options=export_options(meta))
     with _locks[project_id]:
         # Only keep it if nothing changed while it was being drawn.
         if (d / "pattern.json").is_file() and load_meta(d).get("revision") == meta.get("revision"):
