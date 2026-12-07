@@ -31,6 +31,11 @@ FOOTER = 22.0
 GUTTER = 16.0
 RED = (0.85, 0.1, 0.1)
 
+# Shown centred at the bottom of every exported page. Change the text here only.
+COPYRIGHT_NOTICE = "Copyright ©2026 QuietCrossStitch"
+COPYRIGHT_SIZE = 7.0
+COPYRIGHT_Y = MARGIN - 1  # sits just above the page info line, below all page content
+
 
 @dataclass(frozen=True)
 class Profile:
@@ -98,6 +103,8 @@ def _footer(c: Canvas, d: _Doc, page_w: float) -> None:
     c.drawString(MARGIN, MARGIN - 12, left[:90])
     c.drawCentredString(page_w / 2, MARGIN - 12, f"{d.profile.label} edition · v{i.version} · {i.created}")
     c.drawRightString(page_w - MARGIN, MARGIN - 12, f"Page {d.page_no} of {d.total_pages}")
+    c.setFont(SANS, COPYRIGHT_SIZE)
+    c.drawCentredString(page_w / 2, COPYRIGHT_Y, COPYRIGHT_NOTICE)
     c.setFillGray(0)
 
 

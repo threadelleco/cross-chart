@@ -10,6 +10,7 @@ from pypdf import PdfReader
 from app.modules.cross_stitch.model import PatternInfo
 from app.modules.cross_stitch.pdf import export_pdf
 from app.modules.cross_stitch.pdf.purity import colour_problems
+from app.modules.cross_stitch.pdf.render import COPYRIGHT_NOTICE, MARGIN
 from app.modules.cross_stitch.quantize import build_pattern
 
 
@@ -121,3 +122,41 @@ def test_many_colours_legend_spans_pages():
         legend_text = "".join(pg for pg in pages if "Thread key" in pg)
         for e in p.palette:
             assert e.thread.code in legend_text
+
+
+def _assert_copyright_footer(pdf: bytes, label: str) -> None:
+    doc = pymupdf.open(stream=pdf, filetype="pdf")
+    for n, page in enumerate(doc, start=1):
+        hits = page.search_for(COPYRIGHT_NOTICE)
+        assert len(hits) == 1, f"{label} page {n}: notice found {len(hits)} times"
+        r = hits[0]
+        pw, ph = page.rect.width, page.rect.height
+        assert r.x0 > 0 and r.x1 < pw and r.y1 < ph, f"{label} page {n}: notice off the page"
+        assert r.y0 > ph - MARGIN - 10, f"{label} page {n}: notice is not at the bottom"
+        assert abs((r.x0 + r.x1) / 2 - pw / 2) < 2, f"{label} page {n}: notice not centred"
+        # nothing else on the page (text or drawings) touches the notice
+        for b in page.get_text("dict")["blocks"]:
+            for line in b.get("lines", []):
+                for span in line["spans"]:
+                    if COPYRIGHT_NOTICE in span["text"]:
+                        continue
+                    assert not pymupdf.Rect(span["bbox"]).intersects(r), \
+                        f"{label} page {n}: '{span['text']}' overlaps the notice"
+        for dr in page.get_drawings():
+            assert not dr["rect"].intersects(r), f"{label} page {n}: drawing overlaps the notice"
+        for img in page.get_image_info():
+            assert not pymupdf.Rect(img["bbox"]).intersects(r), f"{label} page {n}: image overlaps the notice"
+
+
+def test_every_page_has_copyright_footer(pdfs):
+    for key, pdf in pdfs.items():
+        _assert_copyright_footer(pdf, key)
+
+
+def test_copyright_footer_on_letter_and_many_legend_pages(big_pattern):
+    _assert_copyright_footer(export_pdf(big_pattern, "bw", page_size="LETTER", overlap=0), "bw letter")
+    rng = np.random.default_rng(1)
+    arr = rng.integers(0, 255, size=(80, 80, 3), dtype=np.uint8)
+    p = build_pattern(Image.fromarray(arr, "RGB").convert("RGBA"), width=80, max_colours=60)
+    for key in ("colour", "pk"):
+        _assert_copyright_footer(export_pdf(p, key), f"{key} long legend")

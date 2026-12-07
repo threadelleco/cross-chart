@@ -1,5 +1,12 @@
 # Changelog
 
+
+## [Unreleased]
+
+### Added
+- Every page of every exported PDF (Colour, Black & white, Pattern Keeper) now shows a small,
+  centred "Copyright ©2026 QuietCrossStitch" line at the bottom. The text lives in one constant,
+  `COPYRIGHT_NOTICE` in `backend/app/modules/cross_stitch/pdf/render.py`.
 ## [0.3.0] - 2026-12-06 - Threadelle Cross Stitch
 
 ### Changed
