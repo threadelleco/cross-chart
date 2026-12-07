@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { ApiImage, ApiLink } from "@/components/ApiAssets";
 import {
   API_BASE_URL,
+  BROWSER_BACKEND,
   createCrossStitch,
   crossStitchPdfUrl,
   getProject,
@@ -220,8 +222,9 @@ function ChartMaker({ projectId }: { projectId: string | null }) {
         ) : (
           <p className="mt-3 max-w-2xl text-ink-soft">
             Upload an image and get a counted cross stitch chart with DMC threads, stitch counts and three PDF editions.
-            Colours are reduced and matched to DMC by a fixed colour algorithm on this computer. No AI is used and no
-            image leaves this machine. Every chart is saved automatically under Previous work.
+            Colours are reduced and matched to DMC by a fixed colour algorithm{" "}
+            {BROWSER_BACKEND ? "inside your browser" : "on this computer"}. No AI is used and no image leaves this{" "}
+            {BROWSER_BACKEND ? "device" : "machine"}. Every chart is saved automatically under Previous work.
           </p>
         )}
       </header>
@@ -247,8 +250,7 @@ function ChartMaker({ projectId }: { projectId: string | null }) {
             {editing ? " Leave empty to keep the saved picture." : ""}
           </p>
           {sourceUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={sourceUrl} alt="Uploaded source" className="mt-4 max-h-72 rounded-md border border-rule object-contain" />
+            <ApiImage src={sourceUrl} alt="Uploaded source" className="mt-4 max-h-72 rounded-md border border-rule object-contain" />
           ) : null}
         </div>
 
@@ -339,19 +341,19 @@ function ChartMaker({ projectId }: { projectId: string | null }) {
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               {PROFILES.map((pr) => (
-                <a
+                <ApiLink
                   key={pr.key}
                   href={crossStitchPdfUrl(result.id, pr.key, pageSize, overlap)}
                   className="rounded-lg border border-rule bg-white p-4 transition hover:border-ink/40"
                 >
                   <span className="font-medium">{pr.label}</span>
                   <span className="mt-1 block text-xs text-ink-soft">{pr.note}</span>
-                </a>
+                </ApiLink>
               ))}
             </div>
-            <a href={projectZipUrl(result.id)} className="mt-3 inline-block text-sm text-ink underline decoration-rule underline-offset-4 hover:text-floss">
+            <ApiLink href={projectZipUrl(result.id)} className="mt-3 inline-block text-sm text-ink underline decoration-rule underline-offset-4 hover:text-floss">
               Download all three PDFs as one zip
-            </a>
+            </ApiLink>
           </div>
 
           <div className="rounded-xl border border-rule bg-paper p-6">

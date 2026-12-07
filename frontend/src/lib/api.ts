@@ -2,7 +2,22 @@
  * Browser-side client for the Threadelle backend.
  * Only the public base URL lives here; nothing secret is sent to the browser.
  */
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+import { browserFetch } from "./browserBackend";
+
+/** True on the GitHub Pages build, where the backend runs inside the browser (see browserBackend.ts). */
+export const BROWSER_BACKEND = process.env.NEXT_PUBLIC_BROWSER_BACKEND === "1";
+
+export const API_BASE_URL = BROWSER_BACKEND
+  ? "this browser"
+  : process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+
+/** Prefix for API links. In the browser build they are plain paths, served by `apiFetch`. */
+const API = BROWSER_BACKEND ? "" : API_BASE_URL;
+
+/** `fetch` for an API path such as "/api/health". */
+export function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  return BROWSER_BACKEND ? browserFetch(path, init) : fetch(`${API_BASE_URL}${path}`, init);
+}
 
 export type Health = {
   status: "ok" | "degraded";
@@ -19,7 +34,7 @@ export type SystemStatus = {
 };
 
 async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}${path}`, { cache: "no-store" });
+  const res = await apiFetch(path, { cache: "no-store" });
   if (!res.ok) throw new Error(`${path} returned ${res.status}`);
   return (await res.json()) as T;
 }
@@ -65,7 +80,7 @@ export type CrossStitchResult = {
 };
 
 export async function createCrossStitch(form: FormData): Promise<ProjectResult> {
-  const res = await fetch(`${API_BASE_URL}/api/cross-stitch/patterns`, { method: "POST", body: form });
+  const res = await apiFetch("/api/cross-stitch/patterns", { method: "POST", body: form });
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;
     try {
@@ -79,7 +94,7 @@ export async function createCrossStitch(form: FormData): Promise<ProjectResult> 
 }
 
 export const crossStitchPdfUrl = (id: string, profile: string, pageSize: string, overlap: number) =>
-  `${API_BASE_URL}/api/cross-stitch/patterns/${id}/pdf/${profile}?page_size=${pageSize}&overlap=${overlap}`;
+  `${API}/api/cross-stitch/patterns/${id}/pdf/${profile}?page_size=${pageSize}&overlap=${overlap}`;
 
 // ---------------------------------------------------------------- projects library
 
@@ -115,7 +130,7 @@ async function errorDetail(res: Response): Promise<string> {
 }
 
 async function send<T>(path: string, init: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}${path}`, { cache: "no-store", ...init });
+  const res = await apiFetch(path, { cache: "no-store", ...init });
   if (!res.ok) throw new Error(await errorDetail(res));
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
@@ -146,9 +161,9 @@ export const importProjects = (file: File) => {
 };
 
 export const projectThumbUrl = (id: string, version: string) =>
-  `${API_BASE_URL}${projectPath(id)}/thumb.png?v=${encodeURIComponent(version)}`;
+  `${API}${projectPath(id)}/thumb.png?v=${encodeURIComponent(version)}`;
 export const projectSourceUrl = (id: string, version: string) =>
-  `${API_BASE_URL}${projectPath(id)}/source.png?v=${encodeURIComponent(version)}`;
-export const projectPdfUrl = (id: string, profile: ProjectProfile) => `${API_BASE_URL}${projectPath(id)}/pdf/${profile}`;
-export const projectZipUrl = (id: string) => `${API_BASE_URL}${projectPath(id)}/pdfs.zip`;
-export const exportAllUrl = () => `${API_BASE_URL}/api/projects/export.zip`;
+  `${API}${projectPath(id)}/source.png?v=${encodeURIComponent(version)}`;
+export const projectPdfUrl = (id: string, profile: ProjectProfile) => `${API}${projectPath(id)}/pdf/${profile}`;
+export const projectZipUrl = (id: string) => `${API}${projectPath(id)}/pdfs.zip`;
+export const exportAllUrl = () => `${API}/api/projects/export.zip`;

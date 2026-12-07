@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiImage, ApiLink } from "@/components/ApiAssets";
 import {
   API_BASE_URL,
+  BROWSER_BACKEND,
   backupNow,
   deleteProject,
   exportAllUrl,
@@ -54,8 +56,7 @@ function ProjectCard({
         className="flex h-44 items-center justify-center border-b border-rule bg-white"
         title="Open to edit"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <ApiImage
           src={projectThumbUrl(p.id, p.updated_at)}
           alt={`${p.name} preview`}
           loading="lazy"
@@ -74,22 +75,22 @@ function ProjectCard({
 
         <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
           {PDFS.map((pdf) => (
-            <a
+            <ApiLink
               key={pdf.key}
               href={projectPdfUrl(p.id, pdf.key)}
               className="rounded-md border border-rule bg-white px-2 py-1 hover:border-ink/40"
               title={`Download the ${pdf.label} PDF`}
             >
               ↓ {pdf.label}
-            </a>
+            </ApiLink>
           ))}
-          <a
+          <ApiLink
             href={projectZipUrl(p.id)}
             className="rounded-md border border-ink bg-ink px-2 py-1 text-paper hover:bg-floss hover:border-floss"
             title="All three PDFs in one zip file"
           >
             ↓ All 3 (zip)
-          </a>
+          </ApiLink>
         </div>
 
         <div className="mt-auto flex items-center gap-3 pt-4 text-sm">
@@ -126,8 +127,12 @@ export default function ProjectsPage() {
       const res = await listProjects(q, offset, PAGE);
       setItems((old) => (offset === 0 ? res.items : [...old, ...res.items]));
       setTotal(res.total);
-    } catch {
-      setError(`Cannot reach the backend at ${API_BASE_URL}. Start the app first.`);
+    } catch (err) {
+      setError(
+        BROWSER_BACKEND
+          ? `The chart engine could not start in this browser. ${err instanceof Error ? err.message : ""}`
+          : `Cannot reach the backend at ${API_BASE_URL}. Start the app first.`,
+      );
     } finally {
       setLoading(false);
     }
@@ -156,7 +161,7 @@ export default function ProjectsPage() {
   }
 
   async function onDelete(p: ProjectSummary) {
-    if (!window.confirm(`Delete “${p.name}”?\n\nIt is moved to the trash folder (storage\\cross_stitch_trash), not erased.`)) return;
+    if (!window.confirm(`Delete “${p.name}”?\n\n${BROWSER_BACKEND ? "It is removed from this browser." : "It is moved to the trash folder (storage\\cross_stitch_trash), not erased."}`)) return;
     try {
       await deleteProject(p.id);
       setItems((old) => old.filter((i) => i.id !== p.id));
@@ -274,20 +279,27 @@ export default function ProjectsPage() {
         <h2 id="backup-title" className="font-display text-lg">
           Backup and restore
         </h2>
-        <p className="mt-2 text-ink-soft">
-          A backup of all charts is saved automatically every day
-          {backups ? (
-            <>
-              {" "}in <code className="rounded bg-aida px-1 py-0.5 text-xs">{backups.folder}</code>
-            </>
-          ) : null}
-          . The last {backups?.keep ?? 14} days are kept.
-          {latest ? ` Latest: ${latest.name} (${formatSize(latest.size)}).` : ""}
-        </p>
+        {BROWSER_BACKEND ? (
+          <p className="mt-2 text-ink-soft">
+            Your charts are saved in this browser only, on this device. Use Download all charts (zip) now and then
+            to keep a safe copy; Restore adds them back here or in another browser.
+          </p>
+        ) : (
+          <p className="mt-2 text-ink-soft">
+            A backup of all charts is saved automatically every day
+            {backups ? (
+              <>
+                {" "}in <code className="rounded bg-aida px-1 py-0.5 text-xs">{backups.folder}</code>
+              </>
+            ) : null}
+            . The last {backups?.keep ?? 14} days are kept.
+            {latest ? ` Latest: ${latest.name} (${formatSize(latest.size)}).` : ""}
+          </p>
+        )}
         <div className="mt-4 flex flex-wrap gap-3">
-          <a href={exportAllUrl()} className="rounded-md bg-ink px-4 py-2 text-paper hover:bg-floss">
+          <ApiLink href={exportAllUrl()} className="rounded-md bg-ink px-4 py-2 text-paper hover:bg-floss">
             Download all charts (zip)
-          </a>
+          </ApiLink>
           <button
             type="button"
             disabled={busy}
@@ -299,6 +311,7 @@ export default function ProjectsPage() {
           <button
             type="button"
             disabled={busy}
+            hidden={BROWSER_BACKEND}
             onClick={onBackupNow}
             className="rounded-md border border-rule bg-white px-4 py-2 hover:border-ink/40 disabled:opacity-60"
           >

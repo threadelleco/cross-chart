@@ -31,3 +31,9 @@ Thumbs.db
 *.db
 *.db-shm
 *.db-wal
+
+# GitHub Pages build (scripts/build-pages.sh)
+/.cache/
+/frontend/public/py/pyodide/
+/frontend/public/py/app.zip
+/frontend/public/py/manifest.json

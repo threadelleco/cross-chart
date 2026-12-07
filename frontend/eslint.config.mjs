@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Pyodide runtime copied in by scripts/build-pages.sh (third-party, generated).
+    "public/py/pyodide/**",
   ]),
 ]);
 

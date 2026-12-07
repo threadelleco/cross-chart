@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { API_BASE_URL, getHealth, getSystemStatus, type Health, type SystemStatus } from "@/lib/api";
+import { API_BASE_URL, BROWSER_BACKEND, getHealth, getSystemStatus, type Health, type SystemStatus } from "@/lib/api";
 
 /** Shows real backend health, read from the API. */
 export function SystemPanel() {
@@ -15,7 +15,13 @@ export function SystemPanel() {
         setHealth(h);
         setStatus(s);
       })
-      .catch(() => setError(`Cannot reach the backend at ${API_BASE_URL}. Start it with scripts\\dev.ps1.`));
+      .catch((err) =>
+        setError(
+          BROWSER_BACKEND
+            ? `The chart engine could not start in this browser. ${err instanceof Error ? err.message : ""}`
+            : `Cannot reach the backend at ${API_BASE_URL}. Start it with scripts\\dev.ps1.`,
+        ),
+      );
   }, []);
 
   const rows: [string, string][] = health && status
@@ -32,7 +38,9 @@ export function SystemPanel() {
       {error ? (
         <p className="mt-3 text-sm text-floss">{error}</p>
       ) : !health ? (
-        <p className="mt-3 text-sm text-ink-faint">Checking…</p>
+        <p className="mt-3 text-sm text-ink-faint">
+          {BROWSER_BACKEND ? "Starting the chart engine in your browser (first visit takes a little longer)…" : "Checking…"}
+        </p>
       ) : (
         <dl className="mt-3 divide-y divide-rule text-sm">
           {rows.map(([k, v]) => (

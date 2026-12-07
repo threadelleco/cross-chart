@@ -4,9 +4,23 @@ Turn any picture into a counted cross stitch chart: DMC thread matching, symbols
 finished sizes, skein estimates, and three printable PDF editions (Colour, Black & white, and
 Pattern Keeper).
 
-**Status: working on your own PC.** A public website version is planned; see
-[DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md). Crochet tools are a separate app with their own
+**Status: working on your own PC, and online at <https://threadelleco.github.io/cross-chart/>.**
+See [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md). Crochet tools are a separate app with their own
 repository.
+
+## Online version (GitHub Pages)
+
+The website at <https://threadelleco.github.io/cross-chart/> needs no server. The same Python
+backend (`backend/app`) runs inside the visitor's browser with [Pyodide](https://pyodide.org), in a
+Web Worker (`frontend/public/py/`). Charts, PDFs and the chart engine are identical to the PC
+version. Differences:
+
+- Saved charts (Previous work) are kept in that browser only (IndexedDB). Use *Download all charts
+  (zip)* to keep a copy, and *Restore* to move them to another browser or device.
+- No automatic backup folder; the first visit downloads about 25 MB (cached afterwards).
+
+Every push to `main` publishes the site through `.github/workflows/pages.yml`. To build it yourself
+(Linux, macOS or Git Bash): `scripts/build-pages.sh`, then serve `frontend/out/` under `/cross-chart/`.
 
 ## Requirements
 
